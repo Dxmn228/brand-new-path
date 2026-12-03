@@ -1,0 +1,106 @@
+from datetime import datetime
+from decimal import Decimal
+from sqlalchemy import (
+    BigInteger, Integer, SmallInteger, String, Text, Boolean,
+    DateTime, Numeric, ForeignKey, Computed, func,
+)
+from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+class ExcursionPhoto(Base):
+    __tablename__ = "excursion_photos"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    excursion_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("excursions.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
+    is_cover: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+
+
+class ExcursionTheme(Base):
+    __tablename__ = "excursion_themes"
+
+    excursion_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("excursions.id", ondelete="CASCADE"), primary_key=True
+    )
+    theme_id: Mapped[int] = mapped_column(
+        SmallInteger, ForeignKey("themes.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class Excursion(Base):
+    __tablename__ = "excursions"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    organization_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    guide_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("guides.id"), nullable=False, index=True
+    )
+    plan_template_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("excursion_plan_templates.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    program: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_participants: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+
+    meeting_point_address: Mapped[str] = mapped_column(Text, nullable=False)
+    meeting_point_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meeting_lat: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+    meeting_lng: Mapped[Decimal] = mapped_column(Numeric(9, 6), nullable=False)
+
+    rating_avg: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False, server_default="0")
+    reviews_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+
+    search_vector: Mapped[str | None] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "to_tsvector('russian', "
+            "coalesce(title::text, '') || ' ' || coalesce(description, ''))",
+            persisted=True,
+        ),
+        nullable=True,
+    )
+
+    status: Mapped[str] = mapped_column(String(12), nullable=False, server_default="draft")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    guide: Mapped["Guide"] = relationship(lazy="selectin")
+    organization: Mapped["Organization"] = relationship(lazy="selectin")
+    photos: Mapped[list[ExcursionPhoto]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ExcursionPhoto.position",
+        lazy="selectin",
+    )
+    themes: Mapped[list["Theme"]] = relationship(
+        secondary="excursion_themes",
+        lazy="selectin",
+    )
+
+    @property
+    def cover_url(self) -> str | None:
+        for p in self.photos:
+            if p.is_cover:
+                return p.url
+        return None
