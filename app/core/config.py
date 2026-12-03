@@ -44,7 +44,6 @@ class Settings(BaseSettings):
             host=self.POSTGRES_SERVER,
             port=self.POSTGRES_PORT,
             database=self.POSTGRES_DB,
-            query={"options": "-c client_encoding=UTF8"},
         )
 
     # ОЧЕНЬ ВАЖНО: extra="ignore" — иначе падает на любой лишней переменной в .env

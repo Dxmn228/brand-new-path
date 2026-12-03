@@ -21,7 +21,10 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # 5. Передаем Alembic'у адрес базы данных из твоего .env
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL_sync)
+config.set_main_option(
+    "sqlalchemy.url",
+    settings.DATABASE_URL_sync.render_as_string(hide_password=False),
+)
 
 # 6. Указываем, где лежат метаданные (описания таблиц)
 target_metadata = Base.metadata

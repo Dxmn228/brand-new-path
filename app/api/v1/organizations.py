@@ -10,6 +10,10 @@ from app.schemas.auth import (
     AccountDeleteRequest, OrganizationRead, OrganizationUpdate
 )
 
+from datetime import datetime, timezone
+from sqlalchemy import select, update
+from app.models.session import Session
+
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
 
@@ -70,9 +74,24 @@ async def delete_my_organization(
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
-    """Удаление аккаунта организации (DELETE)."""
+    """Soft-delete аккаунта организации."""
     if not verify_password(data.password, current_org.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Неверный пароль")
 
-    await db.delete(current_org)
+    now = datetime.now(timezone.utc)
+
+    current_org.email = f"deleted-{current_org.id}@deleted.local"
+    current_org.phone = f"+7{current_org.id:010d}"
+    current_org.is_active = False
+    current_org.deleted_at = now
+
+    await db.execute(
+        update(Session)
+        .where(
+            Session.organization_id == current_org.id,
+            Session.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )
+
     await db.commit()

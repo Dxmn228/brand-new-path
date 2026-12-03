@@ -5,32 +5,35 @@ PHONE_PATTERN = re.compile(r"^\+7\d{10}$")
 
 class _PasswordValidatorsMixin(BaseModel):
 
-
     @field_validator("password", check_fields=False)
     @classmethod
-    def validate_password(cls, v: str) -> str:
-        if ((len(v) < 8) or (not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v))):
-            raise ValueError ("Пароль должен минимум содержать: 8 символов, одну букву и одну цифру.")
+    def validate_password(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        if len(v) < 8 or not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+            raise ValueError("Пароль должен минимум содержать: 8 символов, одну букву и одну цифру.")
         return v
-    
+
     @field_validator("phone", check_fields=False)
     @classmethod
-    def validate_phone(cls, v: str) -> str:
+    def validate_phone(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
         if not PHONE_PATTERN.match(v):
             raise ValueError("Укажите номер в формате +7ХХХХХХХХХХ")
         return v
 
 class _PasswordsMatchMixin(BaseModel):
-    @model_validator (mode = "after")
+    @model_validator(mode="after")
     def passwords_match(self):
-        if hasattr(self, "password") and hasattr(self, "password_confirm"):
-            if self.password is not None and self.password != self.password_confirm:
+        pwd = getattr(self, "password", None)
+        if pwd is not None:
+            if pwd != getattr(self, "password_confirm", None):
                 raise ValueError("Пароли не совпадают")
         return self
 
 class UserRegister(_PasswordValidatorsMixin, _PasswordsMatchMixin):
-
-    full_name: str = Field(..., min_length=1, max_length=25)
+    full_name: str = Field(..., min_length=1, max_length=120)
     email: EmailStr
     phone: str
     password: str
@@ -72,16 +75,16 @@ class OrganizationRead (BaseModel):
 
     model_config = {"from_attributes": True}
 
-class UserUpdate(BaseModel):
-    full_name: str | None = Field(default = None, min_length=1, max_length=50)
+class UserUpdate(_PasswordValidatorsMixin, _PasswordsMatchMixin):
+    full_name: str | None = Field(default=None, min_length=1, max_length=120)
     email: EmailStr | None = None
     phone: str | None = None
     password: str | None = None
     password_confirm: str | None = None
     current_password: str | None = None
 
-class OrganizationUpdate(BaseModel):
-    """Схема для изменения профиля организации."""
+
+class OrganizationUpdate(_PasswordValidatorsMixin, _PasswordsMatchMixin):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     email: EmailStr | None = None
     phone: str | None = None

@@ -8,6 +8,10 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import AccountDeleteRequest, UserRead, UserUpdate
 
+from datetime import datetime, timezone
+from sqlalchemy import select, update   
+from app.models.session import Session
+
 router = APIRouter(prefix="/users", tags=["Users"])
 
 
@@ -62,12 +66,21 @@ async def delete_my_account(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Удаление аккаунта пользователя (DELETE)."""
-    # Проверяем пароль перед удалением
+    """Soft-delete аккаунта пользователя."""
     if not verify_password(data.password, current_user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Неверный пароль")
 
-    # Удаляем пользователя. 
-    # Благодаря ondelete="CASCADE" в модели Session, все его сессии удалятся сами.
-    await db.delete(current_user)
+    now = datetime.now(timezone.utc)
+
+    current_user.email = f"deleted-{current_user.id}@deleted.local"
+    current_user.phone = f"+7{current_user.id:010d}"
+    current_user.is_active = False
+    current_user.deleted_at = now
+
+    await db.execute(
+        update(Session)
+        .where(Session.user_id == current_user.id, Session.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+
     await db.commit()

@@ -30,7 +30,7 @@ async def _get_principal (token: str, db: AsyncSession, expected_role: str | Non
     model = User if payload["role"] == "user" else Organization
     result = await db.execute(select(model).where(model.id == principal_id))
     principal = result.scalar_one_or_none()
-    if principal is None:
+    if principal is None or not principal.is_active or principal.deleted_at is not None:
         raise _CREDENTIALS_EXCEPTION
     return principal
 

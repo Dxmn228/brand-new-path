@@ -92,11 +92,21 @@ async def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), d
     password = form.password
 
     user = (await db.execute(select(User).where(or_(User.email == identifier, User.phone == identifier)))).scalar_one_or_none()
-    if user and verify_password(password, user.password_hash):
+        if (
+        user
+        and user.is_active
+        and user.deleted_at is None
+        and verify_password(password, user.password_hash)
+    ):
         return await _create_session_and_tokens(db, request, user_id=user.id, role="user", subject_id=user.id)
 
     org = (await db.execute(select(Organization).where(or_(Organization.email == identifier, Organization.phone == identifier)))).scalar_one_or_none()
-    if org and verify_password(password, org.password_hash):
+        if (
+        org
+        and org.is_active
+        and org.deleted_at is None
+        and verify_password(password, org.password_hash)
+    ):
         return await _create_session_and_tokens(db, request, organization_id=org.id, role="organization", subject_id=org.id)
 
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Неправильные данные для входа")
