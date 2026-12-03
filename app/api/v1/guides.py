@@ -1,25 +1,52 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_organization
 from app.db.session import get_db
 from app.models.guide import Guide
 from app.models.organization import Organization
-from app.schemas.guide import GuideCreate, GuideRead
+from app.schemas.guide import GuideCreate, GuideRead, GuideUpdate
 
 router = APIRouter(prefix="/organizations/guides", tags=["Guides"])
+
+_NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "Гид не найден")
+
+
+async def _get_own_guide(
+    guide_id: int,
+    org: Organization,
+    db: AsyncSession,
+) -> Guide:
+    guide = await db.scalar(
+        select(Guide).where(
+            Guide.id == guide_id,
+            Guide.organization_id == org.id,
+        )
+    )
+    if guide is None:
+        raise _NOT_FOUND
+    return guide
 
 
 @router.get("", response_model=list[GuideRead])
 async def list_my_guides(
+    published_only: bool = Query(
+        default=False,
+        description="Только опубликованные гиды (для выпадающего списка при создании экскурсии)",
+    ),
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
-    rows = (await db.execute(
-        select(Guide).where(Guide.organization_id == current_org.id).order_by(Guide.id)
-    )).scalars().all()
-    return rows
+    stmt = (
+        select(Guide)
+        .where(Guide.organization_id == current_org.id)
+        .order_by(Guide.full_name)
+    )
+    if published_only:
+        stmt = stmt.where(Guide.is_published.is_(True))
+    return (await db.execute(stmt)).scalars().all()
 
 
 @router.post("", response_model=GuideRead, status_code=status.HTTP_201_CREATED)
@@ -33,3 +60,56 @@ async def create_guide(
     await db.commit()
     await db.refresh(guide)
     return guide
+
+
+@router.get("/{guide_id}", response_model=GuideRead)
+async def get_my_guide(
+    guide_id: int,
+    current_org: Organization = Depends(get_current_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    return await _get_own_guide(guide_id, current_org, db)
+
+
+@router.patch("/{guide_id}", response_model=GuideRead)
+async def update_guide(
+    guide_id: int,
+    data: GuideUpdate,
+    current_org: Organization = Depends(get_current_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    guide = await _get_own_guide(guide_id, current_org, db)
+
+    dump = data.model_dump(exclude_unset=True)
+
+    if "full_name" in dump and dump["full_name"] is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "full_name не может быть null")
+    if "languages" in dump and dump["languages"] is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "languages не может быть null")
+
+    for k, v in dump.items():
+        setattr(guide, k, v)
+
+    await db.commit()
+    await db.refresh(guide)
+    return guide
+
+
+@router.delete("/{guide_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_guide(
+    guide_id: int,
+    current_org: Organization = Depends(get_current_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    guide = await _get_own_guide(guide_id, current_org, db)
+    try:
+        await db.delete(guide)
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Нельзя удалить гида: за ним закреплены экскурсии. "
+            "Переназначьте экскурсии на другого гида или удалите их, "
+            "либо снимите гида с публикации (is_published=false).",
+        )

@@ -37,12 +37,22 @@ async def _get_own_excursion(
 
 
 async def _validate_guide(guide_id: int, org_id: int, db: AsyncSession) -> None:
-    ok = await db.scalar(
-        select(Guide.id).where(Guide.id == guide_id, Guide.organization_id == org_id)
+    guide = await db.scalar(
+        select(Guide).where(
+            Guide.id == guide_id,
+            Guide.organization_id == org_id,
+        )
     )
-    if ok is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            "Гид не найден или принадлежит другой организации")
+    if guide is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Гид не найден или принадлежит другой организации",
+        )
+    if not guide.is_published:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Гид снят с публикации — его нельзя назначить на экскурсию",
+        )
 
 
 async def _validate_themes(theme_ids: list[int], db: AsyncSession) -> None:
