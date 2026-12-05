@@ -1,3 +1,5 @@
+from typing import Literal
+
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
@@ -14,6 +16,13 @@ from app.models.theme import Theme
 from app.schemas.excursion import ExcursionRead, ExcursionShort
 from app.schemas.pagination import Page
 
+SortBy = Literal[
+    "relevance", "new",
+    "price_asc", "price_desc",
+    "rating_asc", "rating_desc",
+    "title_asc", "title_desc",
+]
+
 router = APIRouter(prefix="/excursions", tags=["Excursions"])
 
 
@@ -27,6 +36,39 @@ def _dt_utc(d: date, *, end_of_day: bool = False) -> datetime:
         return datetime.combine(d + timedelta(days=1), time.min, tzinfo=timezone.utc)
     return datetime.combine(d, time.min, tzinfo=timezone.utc)
 
+def _build_order_by(sort_by: str, tsq):
+    """Возвращает кортеж ORDER BY. Все режимы заканчиваются стабильным tiebreaker'ом."""
+    if sort_by == "relevance":
+        if tsq is None:
+            return (nullslast(Excursion.published_at.desc()), Excursion.id.desc())
+        return (
+            func.ts_rank_cd(Excursion.search_vector, tsq).desc(),
+            Excursion.rating_avg.desc(),
+            Excursion.id.desc(),
+        )
+    if sort_by == "new":
+        return (nullslast(Excursion.published_at.desc()), Excursion.id.desc())
+    if sort_by == "price_asc":
+        return (Excursion.price.asc(), Excursion.id.desc())
+    if sort_by == "price_desc":
+        return (Excursion.price.desc(), Excursion.id.desc())
+    if sort_by == "rating_asc":
+        return (
+            Excursion.rating_avg.asc(),
+            Excursion.reviews_count.desc(),
+            Excursion.id.desc(),
+        )
+    if sort_by == "rating_desc":
+        return (
+            Excursion.rating_avg.desc(),
+            Excursion.reviews_count.desc(),
+            Excursion.id.desc(),
+        )
+    if sort_by == "title_asc":
+        return (func.lower(Excursion.title).asc(), Excursion.id.desc())
+    if sort_by == "title_desc":
+        return (func.lower(Excursion.title).desc(), Excursion.id.desc())
+    return (Excursion.id.desc(),)
 
 @router.get("", response_model=Page[ExcursionShort])
 async def search_catalog(
@@ -45,6 +87,15 @@ async def search_catalog(
     rating_min: Decimal | None = Query(default=None, ge=0, le=5),
     # тематика (slug, любая из перечисленных)
     theme_slugs: list[str] = Query(default=[]),
+    # сортировка
+    sort_by: SortBy = Query(
+        default="relevance",
+        description=(
+            "Сортировка. relevance — релевантность поиска (если задан q), "
+            "иначе новые; new — по дате публикации; "
+            "price_asc / price_desc; rating_asc / rating_desc; title_asc / title_desc"
+        ),
+    ),
     # пагинация
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
@@ -123,14 +174,7 @@ async def search_catalog(
     ) or 0
 
     # --- сортировка ---
-    if tsq is not None:
-        order_by = (
-            func.ts_rank_cd(Excursion.search_vector, tsq).desc(),
-            Excursion.rating_avg.desc(),
-            Excursion.id.desc(),
-        )
-    else:
-        order_by = (nullslast(Excursion.published_at.desc()), Excursion.id.desc())
+    order_by = _build_order_by(sort_by, tsq)
 
     rows = (await db.execute(
         select(Excursion)
