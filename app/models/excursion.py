@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from sqlalchemy import (
     BigInteger, Integer, SmallInteger, String, Text, Boolean,
-    DateTime, Numeric, ForeignKey, Computed, func,
+    DateTime, Numeric, ForeignKey, Computed, UniqueConstraint, func,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -104,3 +104,25 @@ class Excursion(Base):
             if p.is_cover:
                 return p.url
         return None
+
+class ExcursionSession(Base):
+    __tablename__ = "excursion_sessions"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    excursion_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("excursions.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    seats_total: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="open")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "excursion_id", "starts_at",
+            name="excursion_sessions_excursion_id_starts_at_key",
+        ),
+    )

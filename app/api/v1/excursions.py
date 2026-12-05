@@ -1,12 +1,16 @@
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import cast, func, nullslast, or_, select
+from sqlalchemy import cast, exists, func, nullslast, or_, select
 from sqlalchemy.dialects.postgresql import REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.models.excursion import Excursion
+from app.models.excursion import Excursion, ExcursionSession
 from app.models.guide import Guide
 from app.models.organization import Organization
+from app.models.theme import Theme
 from app.schemas.excursion import ExcursionRead, ExcursionShort
 from app.schemas.pagination import Page
 
@@ -17,17 +21,44 @@ def _escape_like(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _dt_utc(d: date, *, end_of_day: bool = False) -> datetime:
+    """date → UTC-полночь (или полночь следующего дня для 'до')."""
+    if end_of_day:
+        return datetime.combine(d + timedelta(days=1), time.min, tzinfo=timezone.utc)
+    return datetime.combine(d, time.min, tzinfo=timezone.utc)
+
+
 @router.get("", response_model=Page[ExcursionShort])
 async def search_catalog(
-    q: str | None = Query(
-        default=None, max_length=200,
-        description="Поиск по названию, описанию и адресу встречи",
-    ),
+    q: str | None = Query(default=None, max_length=200,
+                         description="Поиск по названию, описанию и адресу встречи"),
+    # дата: «есть открытая сессия в диапазоне»
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
+    # цена, ₽
+    price_min: Decimal | None = Query(default=None, ge=0),
+    price_max: Decimal | None = Query(default=None, ge=0),
+    # продолжительность, минуты
+    duration_min: int | None = Query(default=None, ge=1),
+    duration_max: int | None = Query(default=None, ge=1),
+    # рейтинг, 0..5
+    rating_min: Decimal | None = Query(default=None, ge=0, le=5),
+    # тематика (slug, любая из перечисленных)
+    theme_slugs: list[str] = Query(default=[]),
+    # пагинация
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
-    """Каталог опубликованных экскурсий с текстовым поиском."""
+    # --- валидация диапазонов ---
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "date_from > date_to")
+    if price_min is not None and price_max is not None and price_min > price_max:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "price_min > price_max")
+    if duration_min is not None and duration_max is not None and duration_min > duration_max:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "duration_min > duration_max")
+
+    # --- базовые условия видимости ---
     conditions = [
         Excursion.status == "published",
         Organization.is_active.is_(True),
@@ -35,6 +66,7 @@ async def search_catalog(
         Guide.is_published.is_(True),
     ]
 
+    # --- текстовый поиск ---
     cleaned = (q or "").strip()
     tsq = None
     if cleaned:
@@ -47,12 +79,41 @@ async def search_catalog(
             Excursion.meeting_point_address.ilike(like, escape="\\"),
         ))
 
-    base_join = (
-        select(Excursion)
-        .join(Organization, Excursion.organization_id == Organization.id)
-        .join(Guide, Excursion.guide_id == Guide.id)
-    )
+    # --- фильтр по дате: EXISTS (excursion_sessions open в диапазоне) ---
+    if date_from or date_to:
+        session_conds = [
+            ExcursionSession.excursion_id == Excursion.id,
+            ExcursionSession.status == "open",
+        ]
+        if date_from:
+            session_conds.append(ExcursionSession.starts_at >= _dt_utc(date_from))
+        if date_to:
+            session_conds.append(
+                ExcursionSession.starts_at < _dt_utc(date_to, end_of_day=True)
+            )
+        conditions.append(exists().where(*session_conds))
 
+    # --- цена ---
+    if price_min is not None:
+        conditions.append(Excursion.price >= price_min)
+    if price_max is not None:
+        conditions.append(Excursion.price <= price_max)
+
+    # --- продолжительность ---
+    if duration_min is not None:
+        conditions.append(Excursion.duration_minutes >= duration_min)
+    if duration_max is not None:
+        conditions.append(Excursion.duration_minutes <= duration_max)
+
+    # --- рейтинг ---
+    if rating_min is not None:
+        conditions.append(Excursion.rating_avg >= rating_min)
+
+    # --- тематика (любая из перечисленных) ---
+    if theme_slugs:
+        conditions.append(Excursion.themes.any(Theme.slug.in_(theme_slugs)))
+
+    # --- total ---
     total = await db.scalar(
         select(func.count())
         .select_from(Excursion)
@@ -61,6 +122,7 @@ async def search_catalog(
         .where(*conditions)
     ) or 0
 
+    # --- сортировка ---
     if tsq is not None:
         order_by = (
             func.ts_rank_cd(Excursion.search_vector, tsq).desc(),
@@ -71,7 +133,9 @@ async def search_catalog(
         order_by = (nullslast(Excursion.published_at.desc()), Excursion.id.desc())
 
     rows = (await db.execute(
-        base_join
+        select(Excursion)
+        .join(Organization, Excursion.organization_id == Organization.id)
+        .join(Guide, Excursion.guide_id == Guide.id)
         .where(*conditions)
         .order_by(*order_by)
         .offset((page - 1) * page_size)
