@@ -81,6 +81,9 @@ class ExcursionShort(BaseModel):
     reviews_count: int
     status: str
     cover_url: str | None = None
+    guide: GuideShort
+    organization: OrganizationShort
+    themes: list[ThemeRead] = []
     model_config = {"from_attributes": True}
 
 
