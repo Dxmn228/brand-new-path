@@ -113,3 +113,10 @@ class ExcursionRead(BaseModel):
     cover_url: str | None = None
 
     model_config = {"from_attributes": True}
+
+class SessionPublic(BaseModel):
+    id: int
+    starts_at: datetime
+    seats_total: int
+    seats_left: int
+    status: str

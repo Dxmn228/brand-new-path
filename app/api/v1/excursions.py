@@ -13,7 +13,8 @@ from app.models.excursion import Excursion, ExcursionSession
 from app.models.guide import Guide
 from app.models.organization import Organization
 from app.models.theme import Theme
-from app.schemas.excursion import ExcursionRead, ExcursionShort
+from app.models.booking import Booking
+from app.schemas.excursion import ExcursionRead, ExcursionShort, SessionPublic
 from app.schemas.pagination import Page
 
 SortBy = Literal[
@@ -193,6 +194,61 @@ async def search_catalog(
         page_size=page_size,
         pages=(total + page_size - 1) // page_size if total else 0,
     )
+
+
+@router.get("/{excursion_id}/sessions", response_model=list[SessionPublic])
+async def list_excursion_sessions(
+    excursion_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Открытые будущие сессии опубликованной экскурсии."""
+    visible = await db.scalar(
+        select(Excursion.id)
+        .join(Organization, Excursion.organization_id == Organization.id)
+        .join(Guide, Excursion.guide_id == Guide.id)
+        .where(
+            Excursion.id == excursion_id,
+            Excursion.status == "published",
+            Organization.is_active.is_(True),
+            Organization.deleted_at.is_(None),
+            Guide.is_published.is_(True),
+        )
+    )
+    if visible is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Экскурсия не найдена")
+
+    now = datetime.now(timezone.utc)
+    occupied = (
+        func.coalesce(
+            func.sum(Booking.seats).filter(
+                Booking.status.in_(("pending", "confirmed"))
+            ),
+            0,
+        )
+    ).label("occupied")
+
+    rows = (await db.execute(
+        select(ExcursionSession, occupied)
+        .outerjoin(Booking, Booking.session_id == ExcursionSession.id)
+        .where(
+            ExcursionSession.excursion_id == excursion_id,
+            ExcursionSession.status == "open",
+            ExcursionSession.starts_at > now,
+        )
+        .group_by(ExcursionSession.id)
+        .order_by(ExcursionSession.starts_at)
+    )).all()
+
+    return [
+        SessionPublic(
+            id=s.id,
+            starts_at=s.starts_at,
+            seats_total=s.seats_total,
+            seats_left=s.seats_total - int(occ),
+            status=s.status,
+        )
+        for s, occ in rows
+    ]
 
 
 @router.get("/{excursion_id}", response_model=ExcursionRead)

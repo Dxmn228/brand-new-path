@@ -120,6 +120,8 @@ class ExcursionSession(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
+    excursion: Mapped["Excursion"] = relationship(lazy="selectin")
+    
     __table_args__ = (
         UniqueConstraint(
             "excursion_id", "starts_at",

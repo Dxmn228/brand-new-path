@@ -1,0 +1,54 @@
+from datetime import datetime
+from decimal import Decimal
+from sqlalchemy import (
+    BigInteger, SmallInteger, String, Text, Numeric,
+    DateTime, ForeignKey, CheckConstraint, func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False, index=True,
+    )
+    session_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("excursion_sessions.id", ondelete="RESTRICT"),
+        nullable=False, index=True,
+    )
+    seats: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    total_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="pending")
+    payment_status: Mapped[str] = mapped_column(String(10), nullable=False, server_default="unpaid")
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    session: Mapped["ExcursionSession"] = relationship(lazy="selectin")
+
+    @property
+    def excursion(self):
+        return self.session.excursion if self.session else None
+
+    __table_args__ = (
+        CheckConstraint("seats > 0", name="bookings_seats_check"),
+        CheckConstraint("total_price >= 0", name="bookings_total_price_check"),
+        CheckConstraint(
+            "status IN ('pending','confirmed','cancelled','completed')",
+            name="bookings_status_check",
+        ),
+        CheckConstraint(
+            "payment_status IN ('unpaid','paid','refunded')",
+            name="bookings_payment_status_check",
+        ),
+    )
