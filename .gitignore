@@ -15,6 +15,9 @@ venv/
 .vscode/
 .idea/
 
+# Local agent instructions
+/AGENTS.md
+
 # ОС
 .DS_Store
 Thumbs.db
