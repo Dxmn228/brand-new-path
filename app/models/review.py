@@ -35,6 +35,9 @@ class Review(Base):
 
     user: Mapped["User"] = relationship(lazy="selectin")
 
+    booking: Mapped["Booking"] = relationship(back_populates="review")
+    excursion: Mapped["Excursion"] = relationship(lazy="selectin")
+
     __table_args__ = (
         CheckConstraint("rating >= 1 AND rating <= 5", name="reviews_rating_check"),
         CheckConstraint(

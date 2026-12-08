@@ -3,7 +3,7 @@ from app.models.organization import Organization
 from app.models.session import Session
 from app.models.guide import Guide
 from app.models.theme import Theme
-from app.models.excursion import Excursion, ExcursionPhoto, ExcursionThemeExcursionSession
+from app.models.excursion import Excursion, ExcursionPhoto, ExcursionTheme, ExcursionSession
 from app.models.booking import Booking
 from app.models.favorite import Favorite
 from app.models.review import Review

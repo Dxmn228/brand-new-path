@@ -7,6 +7,7 @@ from app.api.v1 import (
 api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(users.router)
+api_router.include_router(user_history.router)
 api_router.include_router(organizations.router)
 api_router.include_router(guides.router)
 api_router.include_router(themes.router)
