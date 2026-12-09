@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-class PlaceExcursion(BaseMoedl):
+class PlaceExcursion(BaseModel):
     id: int
     title: str
 
