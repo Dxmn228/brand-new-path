@@ -33,6 +33,8 @@ class Booking(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    
+    order_type: Mapped[str] = mapped_column(String(10), default="quick", server_default="quick", nullable=False)
 
     session: Mapped["ExcursionSession"] = relationship(lazy="selectin")
     
