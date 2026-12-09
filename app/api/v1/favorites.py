@@ -12,6 +12,8 @@ from app.models.user import User
 from app.schemas.favorite import FavoriteRead
 from app.schemas.pagination import Page
 
+from app.api.v1.shared import visible_excursion_filters
+
 router = APIRouter(prefix="/favorites", tags=["Favorites"])
 
 
@@ -22,10 +24,7 @@ async def _ensure_visible_excursion(excursion_id: int, db: AsyncSession) -> None
         .join(Guide, Excursion.guide_id == Guide.id)
         .where(
             Excursion.id == excursion_id,
-            Excursion.status == "published",
-            Organization.is_active.is_(True),
-            Organization.deleted_at.is_(None),
-            Guide.is_published.is_(True),
+            *visible_excursion_filters(),
         )
     )
     if ok is None:

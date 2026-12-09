@@ -5,6 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.organization import Organization
+from app.models.guide import Guide
+from app.api.v1.shared import visible_excursion_filters
+
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.booking import Booking
@@ -62,10 +66,16 @@ async def create_booking(
         raise HTTPException(status.HTTP_409_CONFLICT, "Сессия уже началась")
 
     excursion = await db.scalar(
-        select(Excursion).where(Excursion.id == session.excursion_id)
+        select(Excursion)
+        .join(Organization, Excursion.organization_id == Organization.id)
+        .join(Guide, Excursion.guide_id == Guide.id)
+        .where(
+            Excursion.id == session.excursion_id,
+            *visible_excursion_filters(),
+        )
     )
-    if excursion is None or excursion.status != "published":
-        raise HTTPException(status.HTTP_409_CONFLICT, "Экскурсия недоступна")
+    if excursion is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Экскурсия недоступна для бронирования")
 
     occupied = await db.scalar(
         select(func.coalesce(func.sum(Booking.seats), 0)).where(
