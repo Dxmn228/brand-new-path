@@ -15,9 +15,9 @@ class Place(Base):
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text)
     address: Mapped[str] = mapped_column(Text)
-    latitude: Mapped[float] = mapped_column(float)
-    longitude: Mapped[float] = mapped_column(float)
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
     photo_url: Mapped[str] = mapped_column(Text)
-    excursion_id: Mapped[str] = mapped_column(
+    excursion_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("excursions.id", ondelete="SET NULL"), index = True
     )
