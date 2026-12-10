@@ -1,3 +1,13 @@
+CREATE FUNCTION public.set_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
+END;
+$$;
+
 -- public.excursion_plan_templates определение
 
 -- Drop table
@@ -58,7 +68,7 @@ CREATE UNIQUE INDEX organizations_phone_uq ON public.organizations USING btree (
 create trigger trg_organizations_updated before
 update
     on
-    public.organizations for each row execute function set_updated_at();
+    public.organizations for each row execute function public.set_updated_at();
 
 
 -- public.themes определение
@@ -116,7 +126,7 @@ CREATE UNIQUE INDEX users_phone_uq ON public.users USING btree (phone) WHERE (de
 create trigger trg_users_updated before
 update
     on
-    public.users for each row execute function set_updated_at();
+    public.users for each row execute function public.set_updated_at();
 
 
 -- public.guides определение
@@ -159,7 +169,7 @@ CREATE INDEX guides_org_idx ON public.guides USING btree (organization_id);
 create trigger trg_guides_updated before
 update
     on
-    public.guides for each row execute function set_updated_at();
+    public.guides for each row execute function public.set_updated_at();
 
 
 -- public.sessions определение
@@ -287,7 +297,7 @@ CREATE INDEX excursions_search_idx ON public.excursions USING gin (search_vector
 create trigger trg_excursions_updated before
 update
     on
-    public.excursions for each row execute function set_updated_at();
+    public.excursions for each row execute function public.set_updated_at();
 
 
 -- public.favorites определение
@@ -390,12 +400,37 @@ CREATE TABLE public.excursion_sessions (
 );
 CREATE INDEX excursion_sessions_start_idx ON public.excursion_sessions USING btree (starts_at) WHERE ((status)::text = 'open'::text);
 
+CREATE FUNCTION public.check_session_capacity()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    occupied bigint;
+BEGIN
+    IF NEW.seats_total >= OLD.seats_total THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT COALESCE(sum(seats), 0)
+    INTO occupied
+    FROM public.bookings
+    WHERE session_id = OLD.id AND status IN ('pending', 'confirmed');
+
+    IF NEW.seats_total < occupied THEN
+        RAISE EXCEPTION 'Вместимость сеанса % меньше числа забронированных мест (%)',
+            OLD.id, occupied USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
 -- Table Triggers
 
 create trigger trg_excursion_sessions_capacity before
 update
     of seats_total on
-    public.excursion_sessions for each row execute function check_session_capacity();
+    public.excursion_sessions for each row execute function public.check_session_capacity();
 
 
 -- public.excursion_themes определение
@@ -454,12 +489,60 @@ CREATE TABLE public.bookings (
 CREATE INDEX bookings_session_idx ON public.bookings USING btree (session_id);
 CREATE INDEX bookings_user_idx ON public.bookings USING btree (user_id, created_at DESC);
 
+CREATE FUNCTION public.check_booking_capacity()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    capacity integer;
+    occupied bigint;
+    previous_booking_id bigint;
+BEGIN
+    IF NEW.status NOT IN ('pending', 'confirmed') THEN
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        IF NEW.session_id = OLD.session_id
+           AND OLD.status IN ('pending', 'confirmed')
+           AND NEW.seats <= OLD.seats THEN
+            RETURN NEW;
+        END IF;
+        previous_booking_id := OLD.id;
+    END IF;
+
+    SELECT seats_total
+    INTO capacity
+    FROM public.excursion_sessions
+    WHERE id = NEW.session_id
+    FOR NO KEY UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Сеанс % не найден', NEW.session_id USING ERRCODE = '23503';
+    END IF;
+
+    SELECT COALESCE(sum(seats), 0)
+    INTO occupied
+    FROM public.bookings
+    WHERE session_id = NEW.session_id
+      AND status IN ('pending', 'confirmed')
+      AND id IS DISTINCT FROM previous_booking_id;
+
+    IF occupied + NEW.seats > capacity THEN
+        RAISE EXCEPTION 'Недостаточно мест в сеансе %. Доступно: %',
+            NEW.session_id, greatest(0, capacity - occupied) USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
 -- Table Triggers
 
 create trigger trg_bookings_updated before
 update
     on
-    public.bookings for each row execute function set_updated_at();
+    public.bookings for each row execute function public.set_updated_at();
 create trigger trg_bookings_capacity before
 insert
     or
@@ -467,7 +550,7 @@ update
     of seats,
     status,
     session_id on
-    public.bookings for each row execute function check_booking_capacity();
+    public.bookings for each row execute function public.check_booking_capacity();
 
 
 -- public.reviews определение
@@ -486,6 +569,7 @@ CREATE TABLE public.reviews (
 	"comment" text NOT NULL,
 	created_at timestamptz DEFAULT now() NOT NULL,
 	updated_at timestamptz DEFAULT now() NOT NULL,
+	is_hidden boolean DEFAULT false NOT NULL,
 	CONSTRAINT reviews_booking_id_key UNIQUE (booking_id),
 	CONSTRAINT reviews_booking_id_not_null NOT NULL booking_id,
 	CONSTRAINT reviews_comment_check CHECK (((char_length(comment) >= 1) AND (char_length(comment) <= 2000))),
@@ -507,12 +591,63 @@ CREATE TABLE public.reviews (
 CREATE INDEX reviews_excursion_idx ON public.reviews USING btree (excursion_id, created_at DESC);
 CREATE INDEX reviews_guide_idx ON public.reviews USING btree (guide_id);
 
+CREATE FUNCTION public.reviews_aggregates_trg()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    excursion_ids bigint[] := ARRAY[]::bigint[];
+    guide_ids bigint[] := ARRAY[]::bigint[];
+    target_id bigint;
+BEGIN
+    IF TG_OP <> 'INSERT' THEN
+        excursion_ids := array_append(excursion_ids, OLD.excursion_id);
+        guide_ids := array_append(guide_ids, OLD.guide_id);
+    END IF;
+
+    IF TG_OP <> 'DELETE' THEN
+        excursion_ids := array_append(excursion_ids, NEW.excursion_id);
+        guide_ids := array_append(guide_ids, NEW.guide_id);
+    END IF;
+
+    FOR target_id IN
+        SELECT id FROM public.excursions
+        WHERE id = ANY(excursion_ids)
+        ORDER BY id FOR NO KEY UPDATE
+    LOOP
+        UPDATE public.excursions
+        SET (rating_avg, reviews_count) = (
+            SELECT COALESCE(round(avg(rating), 2), 0), count(*)
+            FROM public.reviews
+            WHERE excursion_id = target_id AND NOT is_hidden
+        )
+        WHERE id = target_id;
+    END LOOP;
+
+    FOR target_id IN
+        SELECT id FROM public.guides
+        WHERE id = ANY(guide_ids)
+        ORDER BY id FOR NO KEY UPDATE
+    LOOP
+        UPDATE public.guides
+        SET (rating_avg, reviews_count) = (
+            SELECT COALESCE(round(avg(rating), 2), 0), count(*)
+            FROM public.reviews
+            WHERE guide_id = target_id AND NOT is_hidden
+        )
+        WHERE id = target_id;
+    END LOOP;
+
+    RETURN NULL;
+END;
+$$;
+
 -- Table Triggers
 
 create trigger trg_reviews_updated before
 update
     on
-    public.reviews for each row execute function set_updated_at();
+    public.reviews for each row execute function public.set_updated_at();
 create trigger trg_reviews_aggregates after
 insert
     or
@@ -521,5 +656,6 @@ delete
 update
     of rating,
     excursion_id,
-    guide_id on
-    public.reviews for each row execute function reviews_aggregates_trg();
+    guide_id,
+    is_hidden on
+    public.reviews for each row execute function public.reviews_aggregates_trg();
