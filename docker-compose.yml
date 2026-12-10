@@ -3,31 +3,33 @@ version: '3.8'
 services:
   db:
     image: postgres:18-alpine
-    container_name: studyhub-db
+    container_name: brand_new_path-db
     environment:
-      POSTGRES_USER: studyhub_user
-      POSTGRES_PASSWORD: studyhub_password
-      POSTGRES_DB: studyhub_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5433:5432"
     volumes:
       - postgres18_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U studyhub_user -d studyhub_db"]
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 5s
       retries: 5
 
   backend:
     build: .
-    container_name: studyhub-backend
+    container_name: brand_new_path-backend
     ports:
       - "8000:8000"
     environment:
       - POSTGRES_SERVER=db  # Имя сервиса 'db' внутри Docker-сети
-      - POSTGRES_USER=studyhub_user
-      - POSTGRES_PASSWORD=studyhub_password
-      - POSTGRES_DB=studyhub_db
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - SECRET_KEY=${SECRET_KEY}
+      - CORS_ORIGINS=${CORS_ORIGINS}
     depends_on:
       db:
         condition: service_healthy
