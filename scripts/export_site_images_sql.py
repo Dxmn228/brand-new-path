@@ -10,11 +10,11 @@ from urllib.parse import quote
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 SITE_IMAGES = (
     ("Экскурсии по духовным местам", ("pokrovski_church.jpg", "novodevichi_church.jpg"),
-     "Мишаня", "guide-2.svg"),
+    "Мишаня", "guide-2.svg"),
     ("В мире животных", ("monkey_planet.jpg", "farm_vdnh.jpg"),
-     "Арсений Евгеньевич", "guide-3.svg"),
+    "Арсений Евгеньевич", "guide-3.svg"),
     ("Культурное просвещение", ("patriarshi.jpg", "evreiski_museum.jpg"),
-     "Масяня", "guide-1.svg"),
+    "Масяня", "guide-1.svg"),
 )
 
 
