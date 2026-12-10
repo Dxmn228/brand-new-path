@@ -10,11 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.shared import visible_excursion_filters
 from app.db.session import get_db
 from app.models.booking import Booking
-from app.models.excursion import Excursion, ExcursionSession
+from app.models.excursion import Excursion, ExcursionSession, RoutePoint
 from app.models.guide import Guide
 from app.models.organization import Organization
+from app.models.place import Place
 from app.models.theme import Theme
-from app.schemas.excursion import ExcursionRead, ExcursionShort, SessionPublic
+from app.schemas.excursion import ExcursionRead, ExcursionShort, RoutePointRead, SessionPublic
 from app.schemas.pagination import Page
 
 router = APIRouter(prefix="/excursions", tags=["Excursions"])
@@ -78,6 +79,7 @@ def _validate_ranges(
 
 def _build_catalog_query(
     q: str | None,
+    title_only: bool,
     date_from: date | None, date_to: date | None,
     price_min: Decimal | None, price_max: Decimal | None,
     duration_min: int | None, duration_max: int | None,
@@ -89,14 +91,18 @@ def _build_catalog_query(
     cleaned = (q or "").strip()
     tsq = None
     if cleaned:
-        tsq = func.websearch_to_tsquery(cast("russian", REGCONFIG), cleaned)
         like = f"%{_escape_like(cleaned)}%"
-        conditions.append(or_(
-            Excursion.search_vector.op("@@")(tsq),
-            Excursion.title.ilike(like, escape="\\"),
-            Excursion.description.ilike(like, escape="\\"),
-            Excursion.meeting_point_address.ilike(like, escape="\\"),
-        ))
+        title_match = Excursion.title.ilike(like, escape="\\")
+        if title_only:
+            conditions.append(title_match)
+        else:
+            tsq = func.websearch_to_tsquery(cast("russian", REGCONFIG), cleaned)
+            conditions.append(or_(
+                Excursion.search_vector.op("@@")(tsq),
+                title_match,
+                Excursion.description.ilike(like, escape="\\"),
+                Excursion.meeting_point_address.ilike(like, escape="\\"),
+             ))
 
     if date_from or date_to:
         session_conds = [
@@ -154,12 +160,10 @@ async def search_catalog(
         duration_min, duration_max, rating_min, theme_slugs
     )
 
-    # Считаем total через подзапрос — это надёжнее, чем дублировать все условия
     total = await db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
 
     order_by = _build_order_by(sort_by, tsq)
     
-    # Применяем сортировку и пагинацию к базовому запросу
     stmt = (
         base_stmt
         .order_by(*order_by)

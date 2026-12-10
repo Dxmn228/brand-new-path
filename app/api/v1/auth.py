@@ -22,7 +22,12 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 
 @router.get("/me")
 async def get_my_account(account: User | Organization = Depends(get_current_account)):
-    return {"id": account.id, "role": "user" if isinstance(account, User) else "organization"}
+   is_user = isinstance(account, User)
+    return {
+        "id": account.id,
+        "role": "user" if is_user else "organization",
+        "is_admin": bool(account.is_admin) if is_user else False,
+    }
 
 async def _create_session_and_tokens(
     db: AsyncSession, request: Request, *, 

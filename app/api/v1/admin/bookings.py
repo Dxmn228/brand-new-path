@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_admin
 from app.db.session import get_db
@@ -28,7 +29,8 @@ async def list_bookings(
 
     total = await db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = (await db.execute(
-        stmt.order_by(Booking.created_at.desc())
+        stmt.options(selectinload(Booking.user))
+        .order_by(Booking.created_at.desc(), Booking.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )).scalars().all()

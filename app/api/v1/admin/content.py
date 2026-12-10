@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_admin
 from app.db.session import get_db
 from app.models.place import Place
-from app.models.excursion import Excursion
+from app.models.excursion import Excursion, ExcursionPhoto
 from app.models.guide import Guide
 from app.models.user import User
 from app.schemas.place import PlaceCreate, PlaceUpdate, PlaceRead
@@ -69,8 +69,12 @@ async def admin_update_excursion(
     if data.guide_id is not None: excursion.guide_id = data.guide_id
     if data.status is not None: excursion.status = data.status
     
-    if data.cover_url is not None and excursion.photos:
-        excursion.photos[0].url = data.cover_url
+    if data.cover_url is not None:
+        cover = next((photo for photo in excursion.photos if photo.is_cover), None)
+        if cover is None:
+            db.add(ExcursionPhoto(excursion_id=excursion.id, url=data.cover_url, is_cover=True))
+        else:
+            cover.url = data.cover_url
         
     await db.commit()
     return {"status": "ok"}

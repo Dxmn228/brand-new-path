@@ -1,15 +1,33 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_organization
 from app.db.session import get_db
+from app.models.excursion import Excursion
 from app.models.guide import Guide
 from app.models.organization import Organization
 from app.schemas.guide import GuideCreate, GuideRead, GuideUpdate
 
 router = APIRouter(prefix="/organizations/guides", tags=["Guides"])
+public_router = APIRouter(tags=["Public guides"])
+
+
+
+@public_router.get("/guides", response_model=list[GuideRead])
+async def list_public_guides(db: AsyncSession = Depends(get_db)):
+    return (await db.scalars(
+        select(Guide)
+        .join(Organization, Organization.id == Guide.organization_id)
+        .where(
+            Guide.is_published.is_(True),
+            Organization.is_active.is_(True),
+            Organization.deleted_at.is_(None),
+            exists().where(Excursion.guide_id == Guide.id, Excursion.status == "published"),
+        )
+        .order_by(Guide.id)
+    )).all()
 
 _NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "Гид не найден")
 

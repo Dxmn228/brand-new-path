@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from sqlalchemy import (
-    BigInteger, Integer, SmallInteger, String, Text, Boolean,
+    BigInteger, Integer, LargeBinary, SmallInteger, String, Text, Boolean,
     DateTime, Numeric, ForeignKey, Computed, UniqueConstraint, func,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
@@ -19,6 +19,8 @@ class ExcursionPhoto(Base):
         nullable=False, index=True,
     )
     url: Mapped[str] = mapped_column(Text, nullable=False)
+    image_data: Maped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    image_content_type: Mapped[str | None] = mapped_column(String(32), deferred=True)
     position: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
     is_cover: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
 
@@ -51,6 +53,8 @@ class Excursion(Base):
     )
 
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    slug: Mapped[str | None] = mapped_column(String(100), unique=True, deferred=True)
+    travel_mode: Mapped[str] = mapped_column(String(4), nullable=False, server_default="foot", deferred=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     program: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -97,6 +101,14 @@ class Excursion(Base):
         secondary="excursion_themes",
         lazy="selectin",
     )
+    @property
+    def loaded_slug(self) -> str | None:
+        return self.__dict__.get("slug")
+
+    @property
+    def loaded_travel_mode(self) -> str:
+        return self.__dict__.get("travel_mode", "foot")
+
 
     @property
     def cover_url(self) -> str | None:
@@ -104,6 +116,18 @@ class Excursion(Base):
             if p.is_cover:
                 return p.url
         return None
+
+class RoutePoint(Base):
+    __tablename__ = "route_points"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    excursion_id: Mapped[int] = mapped_column(ForeignKey("excursions.id", ondelete="CASCADE"))
+    place_id: Mapped[int | None] = mapped_column(ForeignKey("places.id", ondelete="SET NULL"))
+    position: Mapped[int] = mapped_column(SmallInteger)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    lat: Mapped[Decimal] = mapped_column(Numeric(9, 6))
+    lng: Mapped[Decimal] = mapped_column(Numeric(9, 6))
 
 class ExcursionSession(Base):
     __tablename__ = "excursion_sessions"

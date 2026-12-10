@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 from app.schemas.guide import GuideShort
 
@@ -74,6 +74,7 @@ class ExcursionUpdate(BaseModel):
 class ExcursionShort(BaseModel):
     id: int
     title: str
+    slug: str | None = Field(default=None, validation_alias=AliasChoices("loaded_slug", "slug"))
     price: Decimal
     duration_minutes: int
     max_participants: int
@@ -86,10 +87,22 @@ class ExcursionShort(BaseModel):
     themes: list[ThemeRead] = []
     model_config = {"from_attributes": True}
 
+class RoutePointRead(BaseModel):
+    id: int
+    title: str
+    description: str | None
+    latitude: float
+    longitude: float
+    address: str | None = None
+    photo_url: str | None = None
+    place_slug: str | None = None
+
 
 class ExcursionRead(BaseModel):
     id: int
     title: str
+    slug: str | None = Field(default=None, validation_alias=AliasChoices("loaded_slug", "slug"))
+    travel_mode: str = Field(default="foot", validation_alias=AliasChoices("loaded_travel_mode", "travel_mode"))
     description: str | None = None
     program: str | None = None
     price: Decimal
@@ -110,6 +123,7 @@ class ExcursionRead(BaseModel):
     organization: OrganizationShort
     themes: list[ThemeRead] = []
     photos: list[ExcursionPhotoRead] = []
+    route_points: list[RoutPointRead] = Field(default_factory=list)
     cover_url: str | None = None
 
     model_config = {"from_attributes": True}

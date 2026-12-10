@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from sqlalchemy import (
-    BigInteger, String, Text, DateTime, Boolean, SmallInteger,
+    BigInteger, LargeBinary, String, Text, DateTime, Boolean, SmallInteger,
     Integer, Numeric, ForeignKey, UniqueConstraint, func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -21,6 +21,8 @@ class Guide(Base):
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    image_data: Maped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    image_content_type: Mapped[str | None] = mapped_column(String(32), deferred=True)
     languages: Mapped[list[str]] = mapped_column(
         ARRAY(String), nullable=False, server_default="{rus}"
     )

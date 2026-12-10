@@ -51,4 +51,5 @@ class PlaceRead(BaseModel):
     latitude: float
     longitude: float
     photo_url: str
+    excursion_id: int | None = None
     excursion: PlaceExcursion | None = None
