@@ -123,7 +123,7 @@ class ExcursionRead(BaseModel):
     organization: OrganizationShort
     themes: list[ThemeRead] = []
     photos: list[ExcursionPhotoRead] = []
-    route_points: list[RoutPointRead] = Field(default_factory=list)
+    route_points: list[RoutePointRead] = Field(default_factory=list)
     cover_url: str | None = None
 
     model_config = {"from_attributes": True}
