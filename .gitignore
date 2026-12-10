@@ -1,26 +1,27 @@
-# Python
 __pycache__/
 *.py[cod]
 *.so
 .Python
 
-# Виртуальное окружение
 .venv/
 venv/
 
-# Секреты
 .env
 
-# IDE
 .vscode/
 .idea/
 
-# Local agent instructions
 /AGENTS.md
 
-# ОС
+
 .DS_Store
 Thumbs.db
 
-# Alembic (не игнорируем версии, только кэш)
-# alembic/versions/  — это НЕ игнорируем, коммитим миграции!
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.backup

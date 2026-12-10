@@ -29,7 +29,6 @@ async def _create_session_and_tokens(
     user_id: int | None = None, organization_id: int | None = None, 
     role: str, subject_id: int
 ) -> TokenResponse:
-    """Вспомогательная функция: создает сессию в БД и выдает пару токенов."""
     refresh_token = generate_refresh_token()
     session = Session(
         user_id=user_id,
@@ -48,7 +47,6 @@ async def _create_session_and_tokens(
 
 @router.post("/register/user", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register_user(data: UserRegister, request: Request, db: AsyncSession = Depends(get_db)):
-    # Проверка на дубликаты
     if (await db.execute(select(User.id).where(User.email == data.email))).scalar_one_or_none():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Этот e-mail уже используется")
     if (await db.execute(select(User.id).where(User.phone == data.phone))).scalar_one_or_none():
@@ -60,7 +58,6 @@ async def register_user(data: UserRegister, request: Request, db: AsyncSession =
         password_hash=hash_password(data.password),
     )
     db.add(user)
-    # Пользователь и сессия сохраняются вместе в _create_session_and_tokens.
     await db.flush()
     await db.refresh(user)
 
@@ -92,7 +89,7 @@ async def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), d
     password = form.password
 
     user = (await db.execute(select(User).where(or_(User.email == identifier, User.phone == identifier)))).scalar_one_or_none()
-        if (
+    if (
         user
         and user.is_active
         and user.deleted_at is None
@@ -101,7 +98,7 @@ async def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), d
         return await _create_session_and_tokens(db, request, user_id=user.id, role="user", subject_id=user.id)
 
     org = (await db.execute(select(Organization).where(or_(Organization.email == identifier, Organization.phone == identifier)))).scalar_one_or_none()
-        if (
+    if (
         org
         and org.is_active
         and org.deleted_at is None

@@ -1,24 +1,24 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
     # === База данных ===
-    POSTGRES_SERVER: str = "localhost"
+    POSTGRES_SERVER: str = Field(min_length=1)
     POSTGRES_PORT: int = 5432
-    POSTGRES_USER: str = "studyhub_user"
-    POSTGRES_PASSWORD: str = "studyhub_password"
-    POSTGRES_DB: str = "studyhub_db"
+    POSTGRES_USER: str = Field(min_length=1)
+    POSTGRES_PASSWORD: str = Field(min_length=1)
+    POSTGRES_DB: str = Field(min_length=1)
 
-    # === JWT ===
-    SECRET_KEY: str = "dev-secret-change-me-in-production"
+    SECRET_KEY: str = Field(min_length=1)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
-    # === CORS ===
-    CORS_ORIGINS: str = "http://localhost:5500,http://127.0.0.1:5500"
-    # === Вычисляемые свойства ===
+
+    CORS_ORIGINS: str = ""
+
 
     @property
     def cors_origins_list(self) -> list[str]:
@@ -46,7 +46,6 @@ class Settings(BaseSettings):
             database=self.POSTGRES_DB,
         )
 
-    # ОЧЕНЬ ВАЖНО: extra="ignore" — иначе падает на любой лишней переменной в .env
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
