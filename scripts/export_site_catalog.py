@@ -140,11 +140,11 @@ def tour_sql(item, portrait):
 """
 
 def main():
-    parser = argparse.ArgumentParser(description=doc)
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Path to a new SQL file")
     parser.add_argument("--app-role", default="brand_new_path_user")
     args = parser.parse_args()
-    data = json.loads(Path(file).with_name("site_catalog_seed.json").read_text(encoding="utf-8"))
+    data = json.loads(Path(__file__).with_name("site_catalog_seed.json").read_text(encoding="utf-8"))
     portraits = {title: portrait for title, _, _, portrait in SITE_IMAGES}
     statements = "".join(tour_sql(item, portraits[item["title"]]) for item in data)
     role = '"' + args.app_role.replace('"', '""') + '"'
@@ -170,5 +170,5 @@ COMMIT;
 
 
 
-if name == "main":
+if __name__ == "__main__":
     main()

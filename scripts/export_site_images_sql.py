@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 
 
-FRONTEND = Path(file).resolve().parents[1] / "frontend"
+FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 SITE_IMAGES = (
     ("Экскурсии по духовным местам", ("pokrovski_church.jpg", "novodevichi_church.jpg"),
      "Мишаня", "guide-2.svg"),
@@ -20,7 +20,7 @@ SITE_IMAGES = (
 
 
 def literal(value: str) -> str:
-    return "'" + value.replace("'", "''") + "'"
+    return "'" + value.replace("'", "''") + "'"
 
 
 
@@ -98,7 +98,7 @@ def tour_sql(title: str, photos: tuple[str, str], guide: str, portrait: str) -> 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=doc)
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Path to a new SQL file")
     args = parser.parse_args()
     statements = "".join(tour_sql(*tour) for tour in SITE_IMAGES)
@@ -135,5 +135,5 @@ COMMIT;
 
 
 
-if name == "main":
+if __name__ == "__main__":
     main()
