@@ -22,7 +22,7 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 
 @router.get("/me")
 async def get_my_account(account: User | Organization = Depends(get_current_account)):
-   is_user = isinstance(account, User)
+    is_user = isinstance(account, User)
     return {
         "id": account.id,
         "role": "user" if is_user else "organization",
