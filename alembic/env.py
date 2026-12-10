@@ -12,7 +12,7 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from app.core.config import settings
 from app.db.base import Base
 import app.models 
-import app.models import excursion, place
+from app.models import excursion, place
 
 config = context.config
 
@@ -23,7 +23,7 @@ if config.config_file_name is not None:
 
 config.set_main_option(
     "sqlalchemy.url",
-    settings.DATABASE_URL_sync.render_as_string(hide_password=False).replace("%". "%%"),
+    settings.DATABASE_URL_sync.render_as_string(hide_password=False).replace("%", "%%"),
 )
 
 
