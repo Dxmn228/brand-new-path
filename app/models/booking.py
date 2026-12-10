@@ -36,7 +36,7 @@ class Booking(Base):
     
     order_type: Mapped[str] = mapped_column(String(10), default="quick", server_default="quick", nullable=False)
 
-    user: Mapped["User"] = relarionship(lazy="raise")
+    user: Mapped["User"] = relationship(lazy="raise")
     session: Mapped["ExcursionSession"] = relationship(lazy="selectin")
     
     review: Mapped["Review | None"] = relationship(
