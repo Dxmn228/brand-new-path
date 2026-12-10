@@ -19,7 +19,7 @@ class ExcursionPhoto(Base):
         nullable=False, index=True,
     )
     url: Mapped[str] = mapped_column(Text, nullable=False)
-    image_data: Maped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    image_data: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     image_content_type: Mapped[str | None] = mapped_column(String(32), deferred=True)
     position: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default="0")
     is_cover: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
