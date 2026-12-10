@@ -161,9 +161,9 @@ async def list_excursion_reviews(
     rows = (await db.execute(
         select(Review)
         .where(
-            Review.excursion_id == excursion_id
-            Review.is_hidden.is_(False)
-            )
+            Review.excursion_id == excursion_id,
+            Review.is_hidden.is_(False),
+        )
         .order_by(Review.created_at.desc(), Review.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)

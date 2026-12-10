@@ -2,8 +2,13 @@ from fastapi import APIRouter
 from app.api.v1 import (
     auth, organizations, users,
     guides, themes, organization_excursions, excursions,
-    bookings, favoritses, reciews, places,
+    bookings, favorites, reviews, places, user_history,
 )
+
+from app.api.v1.admin import bookings as admin_bookings
+from app.api.v1.admin import content as admin_content
+from app.api.v1.admin import reviews as admin_reviews
+from app.api.v1.admin import users as admin_users
 
 api_router = APIRouter()
 api_router.include_router(auth.router)

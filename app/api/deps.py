@@ -43,7 +43,7 @@ async def get_current_user (token: str = Depends(oauth2_scheme), db: AsyncSessio
 async def get_current_organization (token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db),) -> Organization:
     return await _get_principal(token, db, "organization")
 
-    async def get_current_admin(
+async def get_current_admin(
     token: str = Depends(oauth2_scheme), 
     db: AsyncSession = Depends(get_db)
         ) -> User:
