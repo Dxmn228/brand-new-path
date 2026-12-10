@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from sqlalchemy import (
     BigInteger, SmallInteger, String, Text, Numeric,
@@ -33,12 +33,43 @@ class Booking(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    
+    order_type: Mapped[str] = mapped_column(String(10), default="quick", server_default="quick", nullable=False)
 
     session: Mapped["ExcursionSession"] = relationship(lazy="selectin")
+    
+    review: Mapped["Review | None"] = relationship(
+        back_populates="booking",
+        uselist=False,
+        lazy="selectin",
+    )
 
     @property
     def excursion(self):
         return self.session.excursion if self.session else None
+
+    @property
+    def ended_at(self) -> datetime | None:
+        """Момент окончания экскурсии. None, если сессия не загружена."""
+        if self.session is None or self.session.excursion is None:
+            return None
+        return self.session.starts_at + timedelta(
+            minutes=self.session.excursion.duration_minutes
+        )
+
+    @property
+    def can_review(self) -> bool:
+        """Можно ли оставить отзыв по этой брони."""
+        if self.review is not None:
+            return False
+        if self.status not in ("confirmed", "completed"):
+            return False
+        if self.session is None or self.session.status == "cancelled":
+            return False
+        ends = self.ended_at
+        if ends is None:
+            return False
+        return ends <= datetime.now(timezone.utc)
 
     __table_args__ = (
         CheckConstraint("seats > 0", name="bookings_seats_check"),

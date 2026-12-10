@@ -1,5 +1,6 @@
 from datetime import datetime
 from pydantic import BaseModel, Field
+from decimal import Decimal
 
 
 class ReviewCreate(BaseModel):
@@ -29,4 +30,32 @@ class ReviewRead(BaseModel):
     created_at: datetime
     updated_at: datetime
     user: ReviewUserShort
+    model_config = {"from_attributes": True}
+
+class ReviewBrief(BaseModel):
+    id: int
+    rating: int
+    comment: str
+    created_at: datetime
+    updated_at: datetime
+    model_config = {"from_attributes": True}
+
+
+class ExcursionBrief(BaseModel):
+    id: int
+    title: str
+    price: Decimal
+    cover_url: str | None = None
+    model_config = {"from_attributes": True}
+
+
+class UserReviewRead(BaseModel):
+    id: int
+    booking_id: int
+    excursion_id: int
+    rating: int
+    comment: str
+    created_at: datetime
+    updated_at: datetime
+    excursion: ExcursionBrief
     model_config = {"from_attributes": True}

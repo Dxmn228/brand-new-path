@@ -24,11 +24,18 @@ async def _recalc_ratings(
     for model, target_id in ((Excursion, excursion_id), (Guide, guide_id)):
         col = "excursion_id" if model is Excursion else "guide_id"
         avg = await db.scalar(
-            select(func.avg(Review.rating)).where(getattr(Review, col) == target_id)
+            select(func.avg(Review.rating)).where(
+                getattr(Review, col) == target_id,
+                Review.is_hidden.is_(False)
+            )
         )
         cnt = await db.scalar(
-            select(func.count()).select_from(Review).where(getattr(Review, col) == target_id)
+            select(func.count()).select_from(Review).where(
+                getattr(Review, col) == target_id,
+                Review.is_hidden.is_(False)
+            )
         ) or 0
+        
         obj = await db.get(model, target_id)
         if obj is None:
             continue
@@ -140,18 +147,23 @@ async def list_excursion_reviews(
     page_size: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
-    """Публичный список отзывов на экскурсию."""
     exists = await db.scalar(select(Excursion.id).where(Excursion.id == excursion_id))
     if exists is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Экскурсия не найдена")
 
     total = await db.scalar(
-        select(func.count()).select_from(Review).where(Review.excursion_id == excursion_id)
+        select(func.count()).select_from(Review).where(
+            Review.excursion_id == excursion_id,
+            Review.is_hidden.is_(False)  # <--- ДОБАВЛЕНО
+        )
     ) or 0
 
     rows = (await db.execute(
         select(Review)
-        .where(Review.excursion_id == excursion_id)
+        .where(
+            Review.excursion_id == excursion_id
+            Review.is_hidden.is_(False)
+            )
         .order_by(Review.created_at.desc(), Review.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)

@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from pydantic import BaseModel, Field
+from app.schemas.review import ReviewBrief
 
 
 class BookingCreate(BaseModel):
@@ -38,4 +39,9 @@ class BookingRead(BaseModel):
     cancelled_at: datetime | None = None
     session: BookingSessionInfo
     excursion: BookingExcursionInfo
+
+    review: ReviewBrief | None = None
+    can_review: bool = False
+    ended_at: datetime | None = None
+
     model_config = {"from_attributes": True}

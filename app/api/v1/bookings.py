@@ -1,9 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, date, time
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.organization import Organization
+from app.models.guide import Guide
+from app.api.v1.shared import visible_excursion_filters
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
@@ -13,10 +17,18 @@ from app.models.user import User
 from app.schemas.booking import BookingCreate, BookingRead
 from app.schemas.pagination import Page
 
+from sqlalchemy import literal, Interval
+
 router = APIRouter(prefix="/bookings", tags=["Bookings"])
 
 _NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "Бронирование не найдено")
 
+_ONE_MINUTE = literal("1 minute", type_=Interval)
+
+def _dt_utc(d: date, *, end_of_day: bool = False) -> datetime:
+    if end_of_day:
+        return datetime.combine(d + timedelta(days=1), time.min, tzinfo=timezone.utc)
+    return datetime.combine(d, time.min, tzinfo=timezone.utc)
 
 async def _get_own_booking(
     booking_id: int, user: User, db: AsyncSession
@@ -54,10 +66,16 @@ async def create_booking(
         raise HTTPException(status.HTTP_409_CONFLICT, "Сессия уже началась")
 
     excursion = await db.scalar(
-        select(Excursion).where(Excursion.id == session.excursion_id)
+        select(Excursion)
+        .join(Organization, Excursion.organization_id == Organization.id)
+        .join(Guide, Excursion.guide_id == Guide.id)
+        .where(
+            Excursion.id == session.excursion_id,
+            *visible_excursion_filters(),
+        )
     )
-    if excursion is None or excursion.status != "published":
-        raise HTTPException(status.HTTP_409_CONFLICT, "Экскурсия недоступна")
+    if excursion is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Экскурсия недоступна для бронирования")
 
     occupied = await db.scalar(
         select(func.coalesce(func.sum(Booking.seats), 0)).where(
@@ -92,17 +110,31 @@ async def create_booking(
 @router.get("", response_model=Page[BookingRead])
 async def list_my_bookings(
     status_filter: Literal["all", "active", "past", "cancelled"] = Query("all"),
+    session_date_from: date | None = Query(
+        default=None,
+        description="Дата начала сессии — от (включительно)",
+    ),
+    session_date_to: date | None = Query(
+        default=None,
+        description="Дата начала сессии — до (включительно)",
+    ),
+    excursion_id: int | None = Query(
+        default=None,
+        description="Только брони на эту экскурсию",
+    ),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """История бронирований. active — предстоящие; past — прошедшие (можно оставить отзыв)."""
+    """История бронирований с фильтрами."""
+    if session_date_from and session_date_to and session_date_from > session_date_to:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                            "session_date_from > session_date_to")
+
     now = datetime.now(timezone.utc)
     conditions = [Booking.user_id == current_user.id]
 
-    # Для фильтра «past» нужно сравнение «конец сессии < now». Оно требует
-    # duration_minutes экскурсии, поэтому подзапрос.
     if status_filter == "active":
         conditions.append(Booking.status.in_(("pending", "confirmed")))
         conditions.append(Booking.session.has(ExcursionSession.starts_at > now))
@@ -110,14 +142,24 @@ async def list_my_bookings(
         conditions.append(Booking.status.in_(("confirmed", "completed")))
         conditions.append(Booking.session.has(
             ExcursionSession.starts_at
-            + func.cast(
-                func.concat(
-                    Excursion.duration_minutes, " minutes"
-                ), __import__("sqlalchemy").Interval,
-            ) <= now
+            + (Excursion.duration_minutes * _ONE_MINUTE) <= now
         ))
     elif status_filter == "cancelled":
         conditions.append(Booking.status == "cancelled")
+
+    if excursion_id is not None:
+        conditions.append(Booking.session.has(
+            ExcursionSession.excursion_id == excursion_id
+        ))
+
+    if session_date_from is not None:
+        conditions.append(Booking.session.has(
+            ExcursionSession.starts_at >= _dt_utc(session_date_from)
+        ))
+    if session_date_to is not None:
+        conditions.append(Booking.session.has(
+            ExcursionSession.starts_at < _dt_utc(session_date_to, end_of_day=True)
+        ))
 
     total = await db.scalar(
         select(func.count()).select_from(Booking).where(*conditions)

@@ -1,6 +1,6 @@
 from datetime import datetime
 from sqlalchemy import (
-    BigInteger, SmallInteger, Text, DateTime, ForeignKey, CheckConstraint, func,
+    BigInteger, SmallInteger, Text, DateTime, ForeignKey, CheckConstraint, Boolean, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -33,7 +33,20 @@ class Review(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
+    is_hidden: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+    hidden_reason: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )
+    hidden_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
     user: Mapped["User"] = relationship(lazy="selectin")
+
+    booking: Mapped["Booking"] = relationship(back_populates="review")
+    excursion: Mapped["Excursion"] = relationship(lazy="selectin")
 
     __table_args__ = (
         CheckConstraint("rating >= 1 AND rating <= 5", name="reviews_rating_check"),
