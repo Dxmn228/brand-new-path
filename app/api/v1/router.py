@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from app.api.v1 import (
     auth, organizations, users,
     guides, themes, organization_excursions, excursions,
-    bookings, favorites, reviews, places, user_history,
+    bookings, favorites, reviews, places, user_history, site_media,
 )
 
 from app.api.v1.admin import bookings as admin_bookings

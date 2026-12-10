@@ -28,6 +28,6 @@ app.include_router(api_router)
 async def health_check():
     return {"status": "ok"}
 
-frontend_dir = Path(file).resolve().parents[1] / "frontend"
+frontend_dir = Path(__file__).resolve().parents[1] / "frontend"
 if frontend_dir.is_dir():
     app.mount("/site", StaticFiles(directory=frontend_dir, html=True), name="frontend")
