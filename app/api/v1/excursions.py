@@ -3,9 +3,10 @@ from decimal import Decimal
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import Select, cast, exists, func, nullslast, or_, select
+from sqlalchemy import Select, cast, exists, func, nullslast, or_, select, text
 from sqlalchemy.dialects.postgresql import REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from app.api.v1.shared import visible_excursion_filters
 from app.db.session import get_db
@@ -30,6 +31,17 @@ SortBy = Literal[
 
 def _escape_like(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+async def _catalog_columns(db: AsyncSession) -> set[tuple[str, str]]:
+    rows = await db.execute(text("""
+        SELECT table_name, column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND ((table_name = 'excursions' AND column_name IN ('slug', 'travel_mode'))
+            OR (table_name = 'route_points' AND column_name = 'place_id'))
+    """))
+    return set(rows.tuples())
 
 
 def _dt_utc(d: date, *, end_of_day: bool = False) -> datetime:
@@ -102,7 +114,7 @@ def _build_catalog_query(
                 title_match,
                 Excursion.description.ilike(like, escape="\\"),
                 Excursion.meeting_point_address.ilike(like, escape="\\"),
-             ))
+            ))
 
     if date_from or date_to:
         session_conds = [
@@ -140,6 +152,8 @@ def _build_catalog_query(
 @router.get("", response_model=Page[ExcursionShort])
 async def search_catalog(
     q: str | None = Query(default=None, max_length=200),
+    title_only: bool = Query(default=False),
+    slug: list[str] = Query(default=[], max_length=20),
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
     price_min: Decimal | None = Query(default=None, ge=0),
@@ -156,11 +170,16 @@ async def search_catalog(
     _validate_ranges(date_from, date_to, price_min, price_max, duration_min, duration_max)
 
     base_stmt, tsq = _build_catalog_query(
-        q, date_from, date_to, price_min, price_max,
+        q, title_only, date_from, date_to, price_min, price_max,
         duration_min, duration_max, rating_min, theme_slugs
     )
 
-    total = await db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
+    has_slug = ("excursions", "slug") in await _catalog_columns(db)
+    if slug:
+        base_stmt = base_stmt.where(Excursion.slug.in_(slug) if has_slug else False)
+
+    count_stmt = base_stmt.with_only_columns(Excursion.id, maintain_column_froms=True)
+    total = await db.scalar(select(func.count()).select_from(count_stmt.subquery())) or 0
 
     order_by = _build_order_by(sort_by, tsq)
     
@@ -170,6 +189,8 @@ async def search_catalog(
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
+    if has_slug:
+        stmt = stmt.options(undefer(Excursion.slug))
 
     rows = (await db.execute(stmt)).scalars().all()
 
@@ -236,8 +257,14 @@ async def get_public_excursion(
     excursion_id: int,
     db: AsyncSession = Depends(get_db),
 ):
+    columns = await _catalog_columns(db)
+    options = [
+        undefer(column) for column in (Excursion.slug, Excursion.travel_mode)
+        if ("excursions", column.key) in columns
+    ]
     excursion = await db.scalar(
         select(Excursion)
+        .options(*options)
         .join(Organization, Excursion.organization_id == Organization.id)
         .join(Guide, Excursion.guide_id == Guide.id)
         .where(
@@ -247,4 +274,22 @@ async def get_public_excursion(
     )
     if excursion is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Экскурсия не найдена")
-    return excursion
+    result = ExcursionRead.model_validate(excursion)
+    if ("route_points", "place_id") not in columns:
+        return result
+
+    points = await db.execute(
+        select(RoutePoint, Place.slug, Place.address, Place.photo_url)
+        .outerjoin(Place, Place.id == RoutePoint.place_id)
+        .where(RoutePoint.excursion_id == excursion_id)
+        .order_by(RoutePoint.position, RoutePoint.id)
+    )
+    result.route_points = [
+        RoutePointRead(
+            id=point.id, title=point.title, description=point.description,
+            latitude=float(point.lat), longitude=float(point.lng),
+            address=address, photo_url=photo_url, place_slug=point_slug,
+        )
+        for point, point_slug, address, photo_url in points
+    ]
+    return result
