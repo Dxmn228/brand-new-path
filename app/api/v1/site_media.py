@@ -62,9 +62,9 @@ async def excursion_images(db: AsyncSession, titles: list[str]) -> dict[str, Exc
     )
     by_title: dict[str, dict[int, ExcursionImages]] = defaultdict(dict)
     for title, excursion_id, url, is_cover in rows:
-         matches = by_title[title]
+        matches = by_title[title]
         if excursion_id not in matches:
-             matches[excursion_id] = ExcursionImages()
+            matches[excursion_id] = ExcursionImages()
         if url:
             images = matches[excursion_id]
             images.photos.append(url)
