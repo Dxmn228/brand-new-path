@@ -1,10 +1,21 @@
-const storageKey = 'brand-new-path.cart.v1';
+let cartAccount;
+
+export function setCartAccount(account) {
+    cartAccount = account;
+}
+
+function currentStorageKey() {
+    if (cartAccount?.id == null || sessionStorage.getItem('access_token') !== cartAccount.token) return null;
+    return 'brand-new-path.cart.v2.' + cartAccount.id;
+}
 
 export function readCart() {
     const cart = {};
     let saved;
     try {
-        saved = JSON.parse(sessionStorage.getItem(storageKey));
+        const key = currentStorageKey();
+        if (!key) return cart;
+        saved = JSON.parse(sessionStorage.getItem(key));
     } catch {
         return cart;
     }
@@ -20,7 +31,9 @@ export function readCart() {
 
 export function writeCart(cart) {
     try {
-        sessionStorage.setItem(storageKey, JSON.stringify(cart));
+        const key = currentStorageKey();
+        if (!key) return false;
+        sessionStorage.setItem(key, JSON.stringify(cart));
         return true;
     } catch {
         return false;

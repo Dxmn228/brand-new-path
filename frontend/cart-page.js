@@ -1,6 +1,6 @@
 import { assetUrl, excursionLink, formatPrice, getExcursion, getExcursions, ticketTotal } from './catalog-data.js';
 import { readCart } from './cart-storage.js';
-import { saveCart } from './cart.js';
+import { addTicket, refreshCartAccount, saveCart } from './cart.js';
 import { clearDemoOrder, getOrderSessions, setSessionOptions, submitDemoOrder } from './demo-order.js';
 
 const list = document.querySelector('#cart-items');
@@ -13,6 +13,10 @@ const submit = checkout.querySelector('button[type="submit"]');
 const tours = new Map();
 const sessions = new Map();
 let saving = false;
+let addingTicket = false;
+let loading = false;
+let loadVersion = 0;
+let checkoutProblem = '';
 
 function cartTotal(cart) {
     return Object.entries(cart).reduce((sum, [id, quantity]) => {
@@ -57,13 +61,13 @@ function render(message = '') {
 
     const total = cartTotal(cart);
     list.replaceChildren(...rows);
-    const bookable = renderSessions(cart);
-    checkout.hidden = !rows.length || unavailable;
+    const bookable = !checkoutProblem && renderSessions(cart);
+    checkout.hidden = !rows.length || unavailable || Boolean(checkoutProblem);
     submit.disabled = !bookable;
     document.querySelector('#cart-total').textContent = formatPrice(total);
-    status.textContent = message || (unavailable ? 'Удалите недоступные экскурсии, чтобы оформить заказ.'
-        : !rows.length ? 'Корзина пока пуста.'
-            : !bookable ? 'Для одной или нескольких экскурсий нет подходящих сеансов.' : '');
+    status.textContent = message || (!rows.length ? 'Корзина пока пуста.'
+        : checkoutProblem || (unavailable ? 'Удалите недоступные экскурсии, чтобы оформить заказ.'
+            : !bookable ? 'Для одной или нескольких экскурсий нет подходящих сеансов.' : ''));
     if (focusedId) {
         const row = rows.find(item => item.dataset.tour === focusedId);
         const next = row?.querySelector('[data-action="' + action + '"]:enabled')
@@ -95,19 +99,28 @@ function renderSessions(cart) {
 }
 
 async function loadCart() {
+    if (saving) return;
+    const version = ++loadVersion;
+    loading = true;
     tours.clear();
     sessions.clear();
-    const cart = readCart();
-    const keys = Object.keys(cart);
-    const legacy = keys.filter(id => !/^\d+$/.test(id));
-    status.textContent = keys.length ? 'Загружаем экскурсии…' : '';
+    checkoutProblem = '';
+    list.replaceChildren();
+    status.textContent = 'Проверяем вход в аккаунт…';
     checkout.hidden = true;
 
     try {
+        await refreshCartAccount();
+        if (version !== loadVersion) return;
+        const cart = readCart();
+        const keys = Object.keys(cart);
+        const legacy = keys.filter(id => !/^\d+$/.test(id));
+        status.textContent = keys.length ? 'Загружаем экскурсии…' : '';
         if (legacy.length) {
             const params = new URLSearchParams();
             for (const slug of legacy) params.append('slug', slug);
             const data = await getExcursions(params);
+            if (version !== loadVersion) return;
             for (const tour of data.items) {
                 const id = String(tour.id);
                 cart[id] = Math.min(99, (cart[id] || 0) + cart[tour.slug]);
@@ -120,33 +133,55 @@ async function loadCart() {
             if (error.status === 404) return null;
             throw error;
         })));
+        if (version !== loadVersion) return;
         for (const tour of data) if (tour) tours.set(String(tour.id), tour);
         try {
             const slots = await Promise.all([...tours.keys()].map(async id => [id, await getOrderSessions(id)]));
+            if (version !== loadVersion) return;
             for (const [id, available] of slots) sessions.set(id, available);
-            render();
         } catch (error) {
-            render(error.message);
+            if (version !== loadVersion) return;
+            checkoutProblem = error.message;
         }
+        render();
     } catch (error) {
+        if (version !== loadVersion) return;
         list.replaceChildren();
-        status.textContent = error.message;
+        status.textContent = checkoutProblem || error.message;
+    } finally {
+        if (version === loadVersion) loading = false;
     }
 }
 
-list.addEventListener('click', event => {
+list.addEventListener('click', async event => {
     const button = event.target.closest('button');
-    if (!button || saving) return;
+    if (!button || saving || loading || addingTicket) return;
     const id = button.closest('[data-tour]').dataset.tour;
-    const cart = readCart();
     const action = button.dataset.action;
+    if (action === 'plus') {
+        const tour = tours.get(id);
+        if (!tour) return;
+        addingTicket = button.disabled = true;
+        try {
+            const account = await refreshCartAccount();
+            if (await addTicket(tour, account)) render();
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            addingTicket = button.disabled = false;
+            if (button.isConnected) button.focus();
+        }
+        return;
+    }
+
+    const cart = readCart();
     if (action === 'remove') delete cart[id];
-    else cart[id] = Math.min(99, Math.max(1, cart[id] + (action === 'plus' ? 1 : -1)));
+    else cart[id] = Math.max(1, cart[id] - 1);
     if (saveCart(cart)) render();
 });
 checkout.addEventListener('submit', async event => {
     event.preventDefault();
-    if (saving || submit.disabled) return;
+    if (loading || saving || addingTicket || submit.disabled) return;
     const cart = readCart();
     const items = Array.from(sessionFields.querySelectorAll('select'), field => ({
         session_id: Number(field.value),
@@ -177,4 +212,5 @@ checkout.addEventListener('submit', async event => {
     }
 });
 loadCart();
+document.addEventListener('account-login', loadCart);
 window.addEventListener('pageshow', event => { if (event.persisted) loadCart(); });
