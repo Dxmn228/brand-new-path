@@ -101,6 +101,30 @@ tbody th { font-weight: 650; }
 .admin-content, .content-editors { display: grid; gap: 1rem; }
 .content-editors { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .content-editors h3 { margin-block-end: 1rem; }
+#admin-excursions-region table { min-width: 0; }
+#admin-excursions-rows [aria-current] { background: #f7f2fa; }
+#excursion-workspace {
+    margin-block-start: 1.5rem;
+    padding-block-start: 1.25rem;
+    border-block-start: 1px solid var(--line);
+}
+.excursion-editor-layout {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+    gap: 1.5rem;
+    margin-block-start: 1rem;
+}
+.excursion-editor-layout > section { min-inline-size: 0; }
+.excursion-editor-layout h4 { margin: 0 0 .75rem; }
+.excursion-editor-layout .panel-heading h4 { margin: 0; }
+#sessions-region table { min-width: 30rem; }
+#excursion-cover-preview {
+    max-inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: .5rem;
+}
 #admin-dialog { width: min(33rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; color: inherit; }
 #admin-dialog::backdrop { background: #21152caa; }
 .dialog-actions { justify-content: flex-end; }
