@@ -1,32 +1,67 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/aos@next/dist/aos.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Alice&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Alice&amp;family=Inter:wght@600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="header.css">
     <link rel="stylesheet" href="enter_user.css">
     <link rel="stylesheet" href="registration_user.css">
-    <title>Лучший сайт для покупки билетов и продвижения экскурсий</title>
+    <link rel="stylesheet" href="excursions.css">
+    <link rel="stylesheet" href="guides.css">
+    <title>Наши гиды — Новый путь</title>
 </head>
 <body>
-    <div class="header">
-        <img src="visual elements for main page/header_white.svg">
-        <p class="header new_path">Новый путь</p>
+    <header class="header header-with-search">
+        <a class="new_path" href="index.html">Новый путь</a>
+        <search class="excursion-search" aria-label="Поиск экскурсий">
+            <form id="excursion-search-form" class="excursion-search-controls">
+                <input id="excursion-query" type="search" name="q" aria-label="Поиск экскурсий" placeholder="Название экскурсии" maxlength="200" required>
+                <button type="submit">Найти</button>
+            </form>
+        </search>
         <div id="auth_controls">
-            <p class="header enter">войти</p>
-            <img src="visual elements for main page/body_of_profile.svg" class="header body_of_profile" alt="">
-            <img src="visual elements for main page/head_of_profile.svg" class="header head_of_profile" alt="">
-            <button type="button" class="enter_user" onclick="open_user_window()" aria-label="Вход и регистрация"></button>
+            <button type="button" class="enter_user" aria-label="Вход и регистрация">
+                <span class="profile_icon" aria-hidden="true">
+                    <img src="global visual elements/body_of_profile.svg" class="body_of_profile" alt="">
+                    <img src="global visual elements/head_of_profile.svg" class="head_of_profile" alt="">
+                </span>
+                <span>войти</span>
+            </button>
         </div>
+        <div id="account_icon" hidden>
+            <a class="account_button" href="account_page.html" aria-label="Новый путь: &#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;">
+                <img src="global visual elements/account_background.svg" class="account_background" alt="">
+                <img src="global visual elements/account_body.svg" class="account_body" alt="">
+                <img src="global visual elements/account_head.svg" class="account_head" alt="">
+            </a>
+        </div>
+    </header>
+    <div class="excursion-search-feedback">
+        <p id="excursion-search-status" role="status"></p>
+        <ul id="excursion-search-results" class="excursion-search-results" hidden></ul>
     </div>
-    <div id="user_window" class="user_window">
-        <p class="background"></p>
-        <p class="exit">Выйти</p>
+    <div class="guides-layout">
+        <div class="guides-shortcut guides-shortcut-aligned guides-shortcut-stack">
+            <nav class="guides-nav" aria-label="Навигация по экскурсиям">
+                <a class="guides-button" href="excursions.html">К экскурсиям</a>
+                <a class="guides-button" href="guides.html" aria-current="page">Наши гиды</a>
+                <a class="cart-link" href="cart.html">Корзина <span class="cart-count" aria-live="polite" aria-atomic="true"><span class="cart-count-label">Билетов в корзине: </span>(<span data-cart-count>0</span>)</span></a>
+            </nav>
+        </div>
+    <main class="guides-page">
+        <h1 data-reveal="fade">Наши гиды</h1>
+        <p id="guides-status" role="status"></p>
+        <div id="database-guides" class="database-catalog"></div>
+    </main>
+    </div>
+    <div id="user_window" class="user_window" hidden>
+        <div class="auth_panel">
+        <button type="button" class="exit_button" aria-label="Закрыть окно входа">Выйти</button>
+        <div class="auth_forms">
         <div class="log_in">
             <p class="log_in_enter">Вход</p>
             <p class="log_in_text">Войдите в профиль с помощью email или телефона (на выбор) и пароля</p>
@@ -107,7 +142,15 @@
             <p id="registration-message" role="status" aria-live="polite"></p>
             </form>
         </div>
-        <button class="exit_button" onclick="close_user_window()"></button>
+        </div>
+        </div>
     </div>
+    <script src="api.js"></script>
+    <script type="module" src="excursion_search.js"></script>
+    <script src="enter_user.js"></script>
+    <script src="registration_user.js"></script>
+    <script type="module" src="cart.js"></script>
+    <script type="module" src="guides-page.js"></script>
+    <script src="reveal.js"></script>
 </body>
 </html>
