@@ -52,7 +52,7 @@
     gap: 0.75rem;
     min-inline-size: 0;
 }
-.auth_forms input {
+.auth_forms :is(input, select) {
     box-sizing: border-box;
     inline-size: 100%;
     min-inline-size: 0;
@@ -84,7 +84,7 @@
 }
 #login-message[data-state="error"] { color: #b42318; }
 #login-message[data-state="success"] { color: #18703b; }
-.header button:focus-visible, .auth_panel :is(button, input):focus-visible {
+.header button:focus-visible, .auth_panel :is(button, input, select):focus-visible {
     outline: 3px solid #73439b;
     outline-offset: 3px;
 }
