@@ -2,8 +2,9 @@
 if (!document.getElementById('user_window')) {
     document.body.insertAdjacentHTML('beforeend', String.raw`
     <div id="user_window" class="user_window" hidden>
-        <p class="background"></p>
-        <p class="exit">Выйти</p>
+        <div class="auth_panel">
+        <button type="button" class="exit_button" aria-label="Закрыть окно входа">Выйти</button>
+        <div class="auth_forms">
         <div class="log_in">
             <p class="log_in_enter">Вход</p>
             <p class="log_in_text">Войдите в профиль с помощью email или телефона (на выбор) и пароля</p>
@@ -94,7 +95,8 @@ if (!document.getElementById('user_window')) {
             <p id="registration-message" role="status" aria-live="polite"></p>
             </form>
         </div>
-        <button class="exit_button" onclick="close_user_window()"></button>
+        </div>
+        </div>
     </div>
     `);
 }
