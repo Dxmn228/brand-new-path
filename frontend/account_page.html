@@ -4,17 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Alice&amp;family=Inter:wght@600&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Alice&amp;family=Dela+Gothic+One&amp;family=Inter:wght@600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="header.css">
     <link rel="stylesheet" href="enter_user.css">
     <link rel="stylesheet" href="registration_user.css">
-    <title>Лучший сайт для покупки билетов и продвижения экскурсий</title>
+    <link rel="stylesheet" href="excursions.css">
+    <link rel="stylesheet" href="organization.css">
+    <title>Личный кабинет — Новый путь</title>
 </head>
 <body>
-    <header class="header" data-reveal="fade">
+    <header class="header header-with-search">
         <a class="new_path" href="index.html">Новый путь</a>
+        <search class="excursion-search" aria-label="Поиск экскурсий">
+            <form id="excursion-search-form" class="excursion-search-controls">
+                <input id="excursion-query" type="search" name="q" aria-label="Поиск экскурсий" placeholder="Название экскурсии" maxlength="200" required>
+                <button type="submit">Найти</button>
+            </form>
+        </search>
         <div id="auth_controls">
             <button type="button" class="enter_user" aria-label="Вход и регистрация">
                 <span class="profile_icon" aria-hidden="true">
@@ -25,21 +31,166 @@
             </button>
         </div>
         <div id="account_icon" hidden>
-            <a class="account_button" href="account_page.html" aria-label="Новый путь: &#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;">
+            <a class="account_button" href="account_page.html" aria-label="Личный кабинет" aria-current="page">
                 <img src="global visual elements/account_background.svg" class="account_background" alt="">
                 <img src="global visual elements/account_body.svg" class="account_body" alt="">
                 <img src="global visual elements/account_head.svg" class="account_head" alt="">
             </a>
         </div>
-        <a class="cart-link" href="cart.html">Корзина <span class="cart-count" aria-live="polite" aria-atomic="true"><span class="cart-count-label">Билетов в корзине: </span>(<span data-cart-count>0</span>)</span></a>
     </header>
-    <main>
-        <a id="admin-panel-link" class="guides-button" href="admin.html" hidden>Панель администратора</a>
-    </main>
+    <div class="excursion-search-feedback">
+        <p id="excursion-search-status" role="status"></p>
+        <ul id="excursion-search-results" class="excursion-search-results" hidden></ul>
+    </div>
+    <div class="catalog-layout">
+        <div class="guides-shortcut guides-shortcut-aligned guides-shortcut-stack">
+            <nav class="guides-nav" aria-label="Навигация по экскурсиям">
+                <a class="guides-button" href="excursions.html">К экскурсиям</a>
+                <a class="guides-button" href="guides.html">Наши гиды</a>
+                <a class="guides-button" href="reviews.html">Отзывы</a>
+                <a class="cart-link" href="cart.html">Корзина <span class="cart-count" aria-live="polite" aria-atomic="true"><span class="cart-count-label">Билетов в корзине: </span>(<span data-cart-count>0</span>)</span></a>
+            </nav>
+        </div>
+        <main class="excursion-catalog">
+            <h1 data-reveal="fade">Личный кабинет</h1>
+            <div class="catalog-tour account-summary">
+                <p id="account-status" role="status">Проверяем вход…</p>
+                <button class="quick-buy" id="account-sign-in" type="button" hidden>Войти в аккаунт</button>
+                <dl id="account-details" hidden>
+                    <dt id="account-name-label">Имя</dt><dd id="account-name"></dd>
+                    <dt>Электронная почта</dt><dd id="account-email"></dd>
+                    <dt>Телефон</dt><dd id="account-phone"></dd>
+                </dl>
+                <a id="admin-panel-link" class="guides-button" href="admin.html" hidden>Панель администратора</a>
+                <button class="quick-buy" id="account-sign-out" type="button" hidden>Выйти из аккаунта</button>
+            </div>
+            <section class="catalog-tour account-favorites" aria-labelledby="favorites-title" id="account-favorites" hidden>
+                <h2 id="favorites-title">Избранное</h2>
+                <p id="favorite-status" role="status" tabindex="-1"></p>
+                <ul id="favorite-tours"></ul>
+            </section>
+            <details class="catalog-tour organization-panel" id="organization-registration" hidden>
+                <summary id="organization-register-title">Зарегистрировать организацию</summary>
+                <form id="organization-register-form" method="post" aria-labelledby="organization-register-title">
+                    <div class="organization-field organization-wide">
+                        <label for="org-register-name">Название организации</label>
+                        <input id="org-register-name" name="name" autocomplete="organization" maxlength="200" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-register-email">Электронная почта</label>
+                        <input id="org-register-email" type="email" name="email" autocapitalize="none" spellcheck="false" autocomplete="email" maxlength="254" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-register-phone">Телефон в формате +7XXXXXXXXXX</label>
+                        <input id="org-register-phone" type="tel" name="phone" autocomplete="tel" pattern="\+7[0-9]{10}" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-register-password">Пароль</label>
+                        <input id="org-register-password" type="password" name="password" autocomplete="new-password" minlength="8" aria-describedby="organization-password-hint" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-register-password-confirm">Повторите пароль</label>
+                        <input id="org-register-password-confirm" type="password" name="password_confirm" autocomplete="new-password" minlength="8" required>
+                    </div>
+                    <p class="organization-wide" id="organization-password-hint">Минимум 8 символов, включая букву и цифру.</p>
+                    <div class="organization-field organization-wide">
+                        <label for="org-register-website">Сайт</label>
+                        <input id="org-register-website" type="url" name="website" autocapitalize="none" spellcheck="false" autocomplete="url" maxlength="500">
+                    </div>
+                    <div class="organization-field organization-wide">
+                        <label for="org-register-description">Описание организации</label>
+                        <textarea id="org-register-description" name="description" rows="3" maxlength="2000"></textarea>
+                    </div>
+                    <button class="quick-buy" type="submit">Создать аккаунт организации</button>
+                    <p class="organization-wide" role="status"></p>
+                </form>
+            </details>
+            <section class="catalog-tour organization-panel" id="organization-workspace" aria-labelledby="organization-workspace-title" hidden>
+                <h2 id="organization-workspace-title" tabindex="-1">Заявки на экскурсии</h2>
+                <p id="organization-applications-status" role="status"></p>
+                <ul id="organization-applications" class="organization-applications"></ul>
+
+                <details id="organization-guide">
+                    <summary id="organization-guide-title">Добавить гида</summary>
+                    <form id="organization-guide-form" method="post" aria-labelledby="organization-guide-title">
+                        <div class="organization-field organization-wide">
+                            <label for="org-guide-full-name">Имя гида</label>
+                            <input id="org-guide-full-name" name="full_name" maxlength="120" required>
+                        </div>
+                        <button class="quick-buy" type="submit">Сохранить гида</button>
+                        <p class="organization-wide" role="status"></p>
+                    </form>
+                </details>
+
+                <h3 id="organization-application-title">Новая заявка</h3>
+                <p>Поля с пометкой «необязательно» можно пропустить. После отправки экскурсия появится в панели администратора для публикации.</p>
+                <p id="organization-guides-status" role="status"></p>
+                <form id="organization-excursion-form" method="post" aria-labelledby="organization-application-title">
+                    <div class="organization-field organization-wide">
+                        <label for="org-excursion-title">Название экскурсии</label>
+                        <input id="org-excursion-title" name="title" maxlength="200" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-excursion-guide-id">Гид</label>
+                        <select id="org-excursion-guide-id" name="guide_id" aria-describedby="organization-guides-status" required>
+                            <option value="">Выберите гида</option>
+                        </select>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-excursion-theme-id">Тематика (необязательно)</label>
+                        <select id="org-excursion-theme-id" name="theme_id"><option value="">Без тематики</option></select>
+                    </div>
+                    <p class="organization-wide" id="organization-themes-status" role="status"></p>
+                    <div class="organization-field organization-wide">
+                        <label for="org-excursion-description">Описание</label>
+                        <textarea id="org-excursion-description" name="description" rows="4" maxlength="10000" required></textarea>
+                    </div>
+                    <div class="organization-field organization-wide">
+                        <label for="org-excursion-program">Программа (необязательно)</label>
+                        <textarea id="org-excursion-program" name="program" rows="4" maxlength="10000"></textarea>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-excursion-price">Цена билета, ₽</label>
+                        <input id="org-excursion-price" type="number" name="price" min="0" max="99999999.99" step="0.01" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-excursion-duration-minutes">Длительность, мин</label>
+                        <input id="org-excursion-duration-minutes" type="number" name="duration_minutes" min="1" max="2147483647" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-excursion-max-participants">Максимум участников</label>
+                        <input id="org-excursion-max-participants" type="number" name="max_participants" min="1" max="32767" required>
+                    </div>
+                    <div class="organization-field organization-wide">
+                        <label for="org-excursion-meeting-point-address">Адрес встречи</label>
+                        <input id="org-excursion-meeting-point-address" name="meeting_point_address" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-excursion-meeting-lat">Широта</label>
+                        <input id="org-excursion-meeting-lat" type="number" name="meeting_lat" min="-90" max="90" step="0.000001" aria-describedby="organization-coordinates-hint" required>
+                    </div>
+                    <div class="organization-field">
+                        <label for="org-excursion-meeting-lng">Долгота</label>
+                        <input id="org-excursion-meeting-lng" type="number" name="meeting_lng" min="-180" max="180" step="0.000001" aria-describedby="organization-coordinates-hint" required>
+                    </div>
+                    <p class="organization-wide" id="organization-coordinates-hint">Укажите координаты места встречи с карты, до шести знаков после запятой.</p>
+                    <div class="organization-field organization-wide">
+                        <label for="org-excursion-meeting-point-note">Ориентир на месте встречи (необязательно)</label>
+                        <textarea id="org-excursion-meeting-point-note" name="meeting_point_note" rows="2"></textarea>
+                    </div>
+                    <button class="quick-buy" type="submit">Отправить заявку</button>
+                    <p class="organization-wide" role="status"></p>
+                </form>
+            </section>
+        </main>
+    </div>
     <script src="auth_window.js"></script>
-    <script src="api.js"></script>
+    <script src="registration_api.js"></script>
     <script src="enter_user.js"></script>
     <script src="registration_user.js"></script>
+    <script type="module" src="excursion_search.js"></script>
+    <script type="module" src="account-page.js"></script>
+    <script type="module" src="organization-page.js"></script>
     <script type="module" src="cart.js"></script>
     <script src="reveal.js"></script>
 </body>
