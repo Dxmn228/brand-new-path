@@ -1,0 +1,78 @@
+.organization-panel {
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.organization-panel[hidden] {
+    display: none;
+}
+
+.organization-panel h2 {
+    text-align: start;
+}
+
+.organization-panel summary {
+    cursor: pointer;
+    color: #50336c;
+    font-weight: 700;
+}
+
+.organization-panel form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    margin-block-start: 1rem;
+}
+
+.organization-panel .organization-field {
+    display: grid;
+    align-content: start;
+    gap: 0.35rem;
+}
+
+.organization-panel :is(input, select, textarea) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #8e789f;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+}
+
+.organization-panel form p {
+    margin: 0;
+}
+
+.organization-panel [role="status"]:empty {
+    block-size: 0;
+    margin: 0;
+}
+
+.organization-panel .organization-wide,
+.organization-panel .quick-buy {
+    grid-column: 1 / -1;
+}
+
+.organization-panel .quick-buy {
+    justify-self: start;
+    cursor: pointer;
+}
+
+.organization-panel .quick-buy:disabled {
+    cursor: wait;
+}
+
+.organization-panel [data-error="true"] {
+    color: #9c2149;
+}
+
+.organization-panel :focus-visible {
+    outline: 2px solid #73439b;
+    outline-offset: 3px;
+}
+
+.organization-applications li + li {
+    margin-block-start: 0.4rem;
+}

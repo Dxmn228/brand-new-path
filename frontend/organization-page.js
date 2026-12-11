@@ -1,0 +1,215 @@
+const registration = document.querySelector('#organization-registration');
+const registerForm = document.querySelector('#organization-register-form');
+const workspace = document.querySelector('#organization-workspace');
+const guideForm = document.querySelector('#organization-guide-form');
+const excursionForm = document.querySelector('#organization-excursion-form');
+const guideSelect = excursionForm.elements.guide_id;
+const themeSelect = excursionForm.elements.theme_id;
+const guideStatus = document.querySelector('#organization-guides-status');
+const themeStatus = document.querySelector('#organization-themes-status');
+const applicationStatus = document.querySelector('#organization-applications-status');
+const applications = document.querySelector('#organization-applications');
+const statusLabels = {
+    draft: 'Ожидает публикации',
+    published: 'Опубликована',
+    unpublished: 'Снята с публикации',
+};
+let organizationSession;
+
+function setStatus(element, message, error = false) {
+    element.textContent = message;
+    element.dataset.error = String(error);
+}
+
+async function request(path, { session, data } = {}) {
+    const headers = {};
+    if (session) headers.Authorization = 'Bearer ' + session.token;
+    if (data) headers['Content-Type'] = 'application/json';
+    const response = await fetch(path, {
+        method: data ? 'POST' : 'GET',
+        headers,
+        body: data ? JSON.stringify(data) : undefined,
+        signal: session?.controller.signal,
+        cache: 'no-store',
+    });
+    const result = await response.json().catch(() => null);
+    if (response.ok && result !== null) return result;
+    if (response.status === 401 && isCurrent(session)) {
+        await checkAuthentication();
+        throw new Error('Войдите в аккаунт организации ещё раз.');
+    }
+    if (response.status === 422) throw new Error('Проверьте заполненные поля и попробуйте ещё раз.');
+    if (response.status < 500 && typeof result?.detail === 'string') throw new Error(result.detail);
+    throw new Error('Сервер не смог обработать запрос. Попробуйте ещё раз.');
+}
+
+function isCurrent(session) {
+    return Boolean(session && organizationSession === session && sessionStorage.getItem('access_token') === session.token);
+}
+
+function canRegister() {
+    return getAccountState().status === 'guest' && !sessionStorage.getItem('access_token');
+}
+
+function openRegistrationFromLink() {
+    if (!registration.hidden && location.hash === '#organization-registration') {
+        registration.open = true;
+        registration.querySelector('summary').focus();
+    }
+}
+
+function addApplication(record, prepend = false) {
+    const row = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = record.title;
+    row.append(title, ' · ' + (statusLabels[record.status] ?? record.status));
+    if (prepend) applications.prepend(row);
+    else applications.append(row);
+}
+
+async function loadApplications(session) {
+    setStatus(applicationStatus, 'Загружаем заявки…');
+    try {
+        const records = await request('/organizations/excursions', { session });
+        if (!isCurrent(session)) return;
+        for (const record of records) addApplication(record);
+        setStatus(applicationStatus, records.length ? '' : 'Заявок пока нет.');
+    } catch {
+        if (isCurrent(session)) setStatus(applicationStatus, 'Не удалось загрузить заявки. Обновите страницу для повторной попытки.', true);
+    }
+}
+
+async function loadGuides(session) {
+    setStatus(guideStatus, 'Загружаем гидов…');
+    try {
+        const guides = await request('/organizations/guides?published_only=true', { session });
+        if (!isCurrent(session)) return;
+        guideSelect.append(...guides.map(guide => new Option(guide.full_name, guide.id)));
+        setStatus(guideStatus, guides.length ? '' : 'Добавьте гида, чтобы отправить заявку.');
+        if (!guides.length) document.querySelector('#organization-guide').open = true;
+    } catch {
+        if (isCurrent(session)) setStatus(guideStatus, 'Не удалось загрузить список гидов. Обновите страницу для повторной попытки.', true);
+    }
+}
+
+async function loadThemes(session) {
+    try {
+        const themes = await request('/themes', { session });
+        if (isCurrent(session)) themeSelect.append(...themes.map(theme => new Option(theme.name, theme.id)));
+    } catch {
+        if (isCurrent(session)) setStatus(themeStatus, 'Список тематик временно недоступен. Поле можно пропустить.', true);
+    }
+}
+
+function updateWorkspace({ status, account }) {
+    const wasHidden = registration.hidden;
+    registration.hidden = status !== 'guest';
+    if (wasHidden) {
+        openRegistrationFromLink();
+    } else if (registration.hidden) {
+        registerForm.reset();
+        setStatus(registerForm.querySelector('[role="status"]'), '');
+    }
+
+    const token = status === 'signed-in' && account?.role === 'organization'
+        ? sessionStorage.getItem('access_token')
+        : null;
+    if (token && organizationSession?.token === token) return;
+    organizationSession?.controller.abort();
+    organizationSession = null;
+    workspace.hidden = !token;
+    for (const form of [guideForm, excursionForm]) {
+        form.reset();
+        setStatus(form.querySelector('[role="status"]'), '');
+    }
+    applications.replaceChildren();
+    guideSelect.replaceChildren(new Option('Выберите гида', ''));
+    themeSelect.replaceChildren(new Option('Без тематики', ''));
+    setStatus(themeStatus, '');
+    if (!token) return;
+
+    const session = { token, controller: new AbortController() };
+    organizationSession = session;
+    session.guidesReady = loadGuides(session);
+    session.applicationsReady = loadApplications(session);
+    loadThemes(session);
+}
+
+function handleSubmit(form, pendingMessage, submit) {
+    const button = form.querySelector('button[type="submit"]');
+    const status = form.querySelector('[role="status"]');
+    status.tabIndex = -1;
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (button.disabled) return;
+        const fields = Object.fromEntries(new FormData(form));
+        const session = organizationSession;
+        button.disabled = true;
+        setStatus(status, pendingMessage);
+        try {
+            await submit(fields, status, session);
+        } catch (error) {
+            if (form === registerForm ? canRegister() : isCurrent(session)) {
+                setStatus(status, error instanceof TypeError ? 'Не удалось связаться с сервером.' : error.message, true);
+                status.focus();
+            }
+        } finally {
+            button.disabled = false;
+        }
+    });
+}
+
+handleSubmit(registerForm, 'Создаём аккаунт…', async (fields, status) => {
+    if (!canRegister()) return;
+    fields.name = fields.name.trim();
+    if (!fields.name) throw new Error('Укажите название организации.');
+    if (!/\p{L}/u.test(fields.password) || !/\p{Nd}/u.test(fields.password)) {
+        throw new Error('Добавьте в пароль хотя бы одну букву и одну цифру.');
+    }
+    if (fields.password !== fields.password_confirm) throw new Error('Пароли не совпадают.');
+    fields.website = fields.website.trim() || null;
+    const { access_token: token } = await request('/auth/register/organization', { data: fields });
+    if (!canRegister()) return;
+    registerForm.reset();
+    setStatus(status, '');
+    sessionStorage.setItem('access_token', token);
+    document.dispatchEvent(new Event('account-login'));
+    await checkAuthentication();
+    if (isCurrent(organizationSession)) document.querySelector('#organization-workspace-title').focus();
+});
+
+handleSubmit(guideForm, 'Сохраняем гида…', async (fields, status, session) => {
+    if (!isCurrent(session)) return;
+    const fullName = fields.full_name.trim();
+    if (!fullName) throw new Error('Укажите имя гида.');
+    await session.guidesReady;
+    if (!isCurrent(session)) return;
+    const guide = await request('/organizations/guides', { session, data: { full_name: fullName } });
+    if (!isCurrent(session)) return;
+    guideSelect.add(new Option(guide.full_name, guide.id, false, true));
+    guideForm.reset();
+    setStatus(guideStatus, '');
+    setStatus(status, 'Гид добавлен и выбран для новой заявки.');
+});
+
+handleSubmit(excursionForm, 'Отправляем заявку…', async (fields, status, session) => {
+    if (!isCurrent(session)) return;
+    const { theme_id: theme, ...data } = fields;
+    for (const field of ['title', 'description', 'meeting_point_address']) data[field] = data[field].trim();
+    if (!data.title || !data.description || !data.meeting_point_address) {
+        throw new Error('Укажите название, описание и адрес встречи.');
+    }
+    for (const field of ['guide_id', 'duration_minutes', 'max_participants']) data[field] = Number(data[field]);
+    data.theme_ids = theme ? [Number(theme)] : [];
+    const record = await request('/organizations/excursions', { session, data });
+    await session.applicationsReady;
+    if (!isCurrent(session)) return;
+    addApplication(record, true);
+    setStatus(applicationStatus, '');
+    excursionForm.reset();
+    setStatus(status, 'Заявка на экскурсию «' + record.title + '» отправлена администратору.');
+});
+
+window.addEventListener('hashchange', openRegistrationFromLink);
+document.addEventListener('account-state', event => updateWorkspace(event.detail));
+updateWorkspace(getAccountState());
