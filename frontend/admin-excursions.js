@@ -1,0 +1,152 @@
+import { adminRequest } from './admin-api.js';
+import { actionButton, actionGroup, appendRow, setStatus } from './admin-ui.js';
+import { showExcursionSessions } from './admin-sessions.js';
+import { assetUrl } from './catalog-data.js';
+
+const region = document.querySelector('#admin-excursions-region');
+const rows = document.querySelector('#admin-excursions-rows');
+const listStatus = document.querySelector('#admin-excursions-status');
+const workspace = document.querySelector('#excursion-workspace');
+const heading = document.querySelector('#selected-excursion-title');
+const sessionsHeading = document.querySelector('#sessions-title');
+const form = document.querySelector('#edit-excursion-form');
+const status = document.querySelector('#excursion-editor-status');
+const submit = form.querySelector('button[type="submit"]');
+const cover = form.elements.cover_photo_id;
+const preview = document.querySelector('#excursion-cover-preview');
+const numericFields = new Set(['duration_minutes', 'guide_id', 'cover_photo_id']);
+const statusLabels = { draft: 'Ожидает публикации', published: 'Опубликована', unpublished: 'Снята с публикации' };
+let excursions = [];
+let selected;
+let listRequest;
+let detailRequest;
+let original;
+let photos;
+
+function showCover() {
+    const source = assetUrl(photos.get(cover.value));
+    preview.hidden = !source;
+    if (source) preview.src = source;
+    else preview.removeAttribute('src');
+}
+
+async function loadDetails(excursionId) {
+    detailRequest?.abort();
+    const request = new AbortController();
+    detailRequest = request;
+    form.hidden = true;
+    setStatus(status, 'Загружаем экскурсию…');
+    try {
+        const { excursion, guides } = await adminRequest('content/excursions/' + excursionId, { signal: request.signal });
+        if (request.signal.aborted) return;
+        form.elements.guide_id.replaceChildren(...guides.map(guide =>
+            new Option(guide.full_name + (guide.is_published ? '' : ' (скрыт)'), guide.id)
+        ));
+        photos = new Map(excursion.photos.map(photo => [String(photo.id), photo.url]));
+        const currentCover = excursion.photos.find(photo => photo.is_cover);
+        const photoOptions = excursion.photos.map((photo, index) => new Option('Фото ' + (index + 1), photo.id));
+        if (!currentCover) photoOptions.unshift(new Option(photos.size ? 'Без обложки' : 'Фотографий пока нет', ''));
+        cover.replaceChildren(...photoOptions);
+        cover.disabled = !photos.size;
+
+        for (const field of form.querySelectorAll('[name]')) {
+            field.value = field === cover ? currentCover?.id ?? '' : excursion[field.name] ?? '';
+        }
+        original = new Map(new FormData(form));
+        showCover();
+        form.hidden = false;
+        setStatus(status, '');
+    } catch (error) {
+        if (!request.signal.aborted) setStatus(status, error.message, true);
+    }
+}
+
+function openExcursion(excursion, focusTarget) {
+    if (submit.disabled) return;
+    if (selected !== excursion) {
+        selected = excursion;
+        workspace.hidden = false;
+        heading.textContent = excursion.title;
+        loadDetails(excursion.id);
+        showExcursionSessions(excursion);
+        renderExcursions();
+    }
+    focusTarget?.focus();
+}
+
+function renderExcursions() {
+    rows.replaceChildren();
+    for (const excursion of excursions) {
+        const edit = actionButton('Редактировать', () => openExcursion(excursion, heading));
+        const sessions = actionButton('Сеансы', () => openExcursion(excursion, sessionsHeading));
+        edit.setAttribute('aria-label', 'Редактировать экскурсию «' + excursion.title + '»');
+        sessions.setAttribute('aria-label', 'Сеансы экскурсии «' + excursion.title + '»');
+        appendRow(rows, [
+            excursion.title,
+            excursion.organization_name,
+            statusLabels[excursion.status] ?? excursion.status,
+            actionGroup(edit, sessions),
+        ]);
+        if (excursion === selected) rows.lastElementChild.setAttribute('aria-current', 'true');
+    }
+    region.hidden = !excursions.length;
+}
+
+export async function loadExcursions() {
+    if (submit.disabled) return;
+    listRequest?.abort();
+    detailRequest?.abort();
+    const request = new AbortController();
+    listRequest = request;
+    region.hidden = workspace.hidden = true;
+    showExcursionSessions(null);
+    setStatus(listStatus, 'Загружаем экскурсии…');
+    try {
+        const records = await adminRequest('content/excursions', { signal: request.signal });
+        if (request.signal.aborted) return;
+        excursions = records;
+        const previous = excursions.find(excursion => excursion.id === selected?.id);
+        if (previous) openExcursion(previous);
+        else renderExcursions();
+        setStatus(listStatus, excursions.length ? '' : 'Экскурсий пока нет.');
+    } catch (error) {
+        if (!request.signal.aborted) setStatus(listStatus, error.message, true);
+    }
+}
+
+cover.addEventListener('change', showCover);
+preview.addEventListener('error', () => { preview.hidden = true; });
+
+form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const values = new Map(new FormData(form));
+    const body = {};
+    for (const [field, value] of values) {
+        if (value === original.get(field) || (field === 'cover_photo_id' && !value)) continue;
+        body[field] = numericFields.has(field) ? Number(value) : value.trim() || null;
+    }
+    if (!Object.keys(body).length) {
+        setStatus(status, 'Изменений нет.');
+        return;
+    }
+
+    submit.disabled = true;
+    setStatus(status, 'Сохраняем экскурсию…');
+    try {
+        await adminRequest('content/excursions/' + selected.id, { method: 'PATCH', body });
+        original = values;
+        if (body.title) {
+            selected.title = body.title;
+            heading.textContent = body.title;
+        }
+        if (body.status) selected.status = body.status;
+        if (body.title || body.status) renderExcursions();
+        if (body.cover_photo_id && cover.options[0]?.value === '') cover.remove(0);
+        setStatus(status, 'Экскурсия сохранена.');
+    } catch (error) {
+        setStatus(status, error.message, true);
+    } finally {
+        submit.disabled = false;
+    }
+});
