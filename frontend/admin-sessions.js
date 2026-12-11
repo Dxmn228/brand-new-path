@@ -1,14 +1,12 @@
 import { adminRequest } from './admin-api.js';
 import { actionButton, appendRow, openDialog, setStatus } from './admin-ui.js';
 
-const excursionSelect = document.querySelector('#session-excursion');
 const add = document.querySelector('#add-session');
 const region = document.querySelector('#sessions-region');
 const rows = document.querySelector('#session-rows');
 const status = document.querySelector('#sessions-status');
 const template = document.querySelector('#session-fields');
 const dialog = document.querySelector('#admin-dialog');
-const excursions = new Map();
 const timeZone = 'Europe/Moscow';
 const displayDate = new Intl.DateTimeFormat('ru-RU', { timeZone, dateStyle: 'medium', timeStyle: 'short' });
 const fieldDate = new Intl.DateTimeFormat('en-GB', {
@@ -17,6 +15,8 @@ const fieldDate = new Intl.DateTimeFormat('en-GB', {
 });
 const statusText = { open: 'Открыт', closed: 'Закрыт', cancelled: 'Отменён' };
 let sessionRequest;
+let activeExcursion;
+let sessionStatusTimer;
 
 function inputDate(value) {
     if (globalThis.Temporal) {
@@ -27,51 +27,61 @@ function inputDate(value) {
     return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute + ':' + parts.second;
 }
 
-async function loadSessions(message = '') {
+function showSessionStatus(view, now) {
+    const { session, startsAt, spots, label } = view;
+    const closed = session.status === 'open' && startsAt <= now;
+    const state = closed ? 'closed' : session.status;
+    label.textContent = statusText[state] ?? state;
+    spots.textContent = state === 'open'
+        ? 'Свободно ' + session.seats_left + ' из ' + session.seats_total
+        : 'Забронировано ' + (session.seats_total - session.seats_left) + ' из ' + session.seats_total;
+    return state === 'open' && Number.isFinite(startsAt) ? startsAt : Infinity;
+}
+
+function refreshSessionStatuses(views) {
+    const now = Date.now();
+    let nextStart = Infinity;
+    for (const view of views) nextStart = Math.min(nextStart, showSessionStatus(view, now));
+    if (Number.isFinite(nextStart)) {
+        sessionStatusTimer = setTimeout(
+            () => refreshSessionStatuses(views), Math.min(nextStart - now, 2_147_483_647),
+        );
+    }
+}
+
+export async function showExcursionSessions(excursion, message = '') {
+    activeExcursion = excursion;
+    clearTimeout(sessionStatusTimer);
     sessionRequest?.abort();
     const request = new AbortController();
     sessionRequest = request;
-    const excursion = excursions.get(excursionSelect.value);
     add.disabled = !excursion;
     region.hidden = true;
     rows.replaceChildren();
     if (!excursion) {
-        setStatus(status, 'Экскурсий пока нет.');
+        setStatus(status, '');
         return;
     }
     setStatus(status, 'Загружаем сеансы…');
     try {
         const sessions = await adminRequest('sessions?excursion_id=' + excursion.id, { signal: request.signal });
         if (request.signal.aborted) return;
-        for (const session of sessions) {
+        const views = sessions.map(session => {
+            const spots = document.createElement('span');
+            const label = document.createElement('span');
             appendRow(rows, [
                 displayDate.format(new Date(session.starts_at)),
-                'Свободно ' + session.seats_left + ' из ' + session.seats_total,
-                statusText[session.status] ?? session.status,
+                spots,
+                label,
                 actionButton('Редактировать', () => editSession(excursion, session)),
             ]);
-        }
+            return { session, spots, label, startsAt: Date.parse(session.starts_at) };
+        });
+        refreshSessionStatuses(views);
         region.hidden = !sessions.length;
         setStatus(status, message || (sessions.length ? '' : 'Сеансов пока нет.'));
     } catch (error) {
         if (!request.signal.aborted) setStatus(status, error.message, true);
-    }
-}
-
-export async function loadSessionEditor() {
-    const selected = excursionSelect.value;
-    add.disabled = excursionSelect.disabled = true;
-    setStatus(status, 'Загружаем экскурсии…');
-    try {
-        const options = await adminRequest('content/excursions');
-        excursions.clear();
-        for (const excursion of options) excursions.set(String(excursion.id), excursion);
-        excursionSelect.replaceChildren(...options.map(excursion => new Option(excursion.title, excursion.id)));
-        if (excursions.has(selected)) excursionSelect.value = selected;
-        excursionSelect.disabled = !options.length;
-        await loadSessions();
-    } catch (error) {
-        setStatus(status, error.message, true);
     }
 }
 
@@ -101,11 +111,10 @@ function editSession(excursion, session) {
                 method: session ? 'PATCH' : 'POST',
                 body,
             });
-            await loadSessions('Сеанс сохранён.');
+            await showExcursionSessions(excursion, 'Сеанс сохранён.');
             dialog.addEventListener('close', () => add.focus(), { once: true });
         },
     });
 }
 
-excursionSelect.addEventListener('change', () => loadSessions());
-add.addEventListener('click', () => editSession(excursions.get(excursionSelect.value)));
+add.addEventListener('click', () => editSession(activeExcursion));
