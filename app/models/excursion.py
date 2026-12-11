@@ -2,9 +2,9 @@ from datetime import datetime
 from decimal import Decimal
 from sqlalchemy import (
     BigInteger, Integer, LargeBinary, SmallInteger, String, Text, Boolean,
-    DateTime, Numeric, ForeignKey, Computed, UniqueConstraint, func,
+    DateTime, Numeric, ForeignKey, Computed, CheckConstraint, Identity, UniqueConstraint, func, text,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -34,6 +34,20 @@ class ExcursionTheme(Base):
     theme_id: Mapped[int] = mapped_column(
         SmallInteger, ForeignKey("themes.id", ondelete="CASCADE"), primary_key=True
     )
+
+
+class ExcursionPlanTemplate(Base):
+    __tablename__ = "excursion_plan_templates"
+    __table_args__ = (
+        CheckConstraint("duration_minutes > 0", name="excursion_plan_templates_duration_minutes_check"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    duration_minutes: Mapped[int | None] = mapped_column(Integer)
+    steps: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
 
 class Excursion(Base):

@@ -57,6 +57,22 @@ class AdminExcursionUpdate(BaseModel):
     status: str | None = None  
     cover_url: str | None = None
 
+class AdminExcursionOption(BaseModel):
+    id: int
+    title: str
+    max_participants: int
+
+
+@router.get("/excursions", response_model=list[AdminExcursionOption])
+async def list_excursion_options(
+    _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+):
+    rows = await db.execute(
+        select(Excursion.id, Excursion.title, Excursion.max_participants).order_by(Excursion.title, Excursion.id)
+    )
+    return rows.mappings().all()
+
+
 @router.patch("/excursions/{excursion_id}")
 async def admin_update_excursion(
     excursion_id: int, data: AdminExcursionUpdate,

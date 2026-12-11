@@ -1,7 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from uuid import UUID
 from sqlalchemy import (
-    BigInteger, SmallInteger, String, Text, Numeric,
+    BigInteger, SmallInteger, String, Text, Numeric, Uuid,
     DateTime, ForeignKey, CheckConstraint, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -35,6 +36,7 @@ class Booking(Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     
     order_type: Mapped[str] = mapped_column(String(10), default="quick", server_default="quick", nullable=False)
+    checkout_id: Mapped[UUID | None] = mapped_column(Uuid, deferred=True)
 
     user: Mapped["User"] = relationship(lazy="raise")
     session: Mapped["ExcursionSession"] = relationship(lazy="selectin")

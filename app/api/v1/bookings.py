@@ -14,7 +14,7 @@ from app.db.session import get_db
 from app.models.booking import Booking
 from app.models.excursion import Excursion, ExcursionSession
 from app.models.user import User
-from app.schemas.booking import BookingCreate, BookingRead
+from app.schemas.booking import BookingCreate, BookingRead, DemoOrderCreate, DemoOrderRead
 from app.schemas.pagination import Page
 
 from sqlalchemy import literal, Interval
@@ -44,25 +44,17 @@ async def _get_own_booking(
     return booking
 
 
-@router.post("", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
-async def create_booking(
-    data: BookingCreate,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    now = datetime.now(timezone.utc)
-
-    # Блокируем сессию — сериализует параллельные брони одной сессии
+async def _reserve_seats(db: AsyncSession, session_id: int, seats: int) -> Excursion:
     session = await db.scalar(
         select(ExcursionSession)
-        .where(ExcursionSession.id == data.session_id)
-        .with_for_update()
+        .where(ExcursionSession.id == session_id)
+        .with_for_update(key_share=True)
     )
     if session is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Сессия не найдена")
     if session.status != "open":
         raise HTTPException(status.HTTP_409_CONFLICT, "Сессия недоступна для бронирования")
-    if session.starts_at <= now:
+    if session.starts_at <= datetime.now(timezone.utc):
         raise HTTPException(status.HTTP_409_CONFLICT, "Сессия уже началась")
 
     excursion = await db.scalar(
@@ -84,27 +76,79 @@ async def create_booking(
         )
     )
     seats_left = session.seats_total - int(occupied)
-    if data.seats > seats_left:
+    if seats > seats_left:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            f"Недостаточно мест. Доступно: {seats_left}",
+            f"Недостаточно мест на экскурсию «{excursion.title}». Доступно: {seats_left}",
         )
 
+    if seats == seats_left:
+        session.status = "closed"
+    return excursion
+
+
+@router.post("", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
+async def create_booking(
+    data: BookingCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    excursion = await _reserve_seats(db, data.session_id, data.seats)
     booking = Booking(
         user_id=current_user.id,
-        session_id=session.id,
+        session_id=data.session_id,
         seats=data.seats,
         total_price=excursion.price * data.seats,
         comment=data.comment,
     )
     db.add(booking)
-
-    if data.seats == seats_left:
-        session.status = "closed"
-
     await db.commit()
     await db.refresh(booking)
     return booking
+
+
+@router.post("/demo-checkout", response_model=DemoOrderRead, status_code=status.HTTP_201_CREATED)
+async def create_demo_order(
+    data: DemoOrderCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> DemoOrderRead:
+    # Concurrent requests for the same checkout must read the same receipts.
+    lock_key = f"demo-checkout:{current_user.id}:{data.checkout_id}"
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(lock_key, 0))))
+    bookings = list((await db.scalars(
+        select(Booking)
+        .where(Booking.user_id == current_user.id, Booking.checkout_id == data.checkout_id)
+        .order_by(Booking.session_id)
+    )).all())
+    items = sorted(data.items, key=lambda item: item.session_id)
+
+    if bookings:
+        expected = [(item.session_id, item.seats, data.order_type) for item in items]
+        if [(booking.session_id, booking.seats, booking.order_type) for booking in bookings] != expected:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Этот заказ уже оформлен с другими данными.")
+    else:
+        for item in items:
+            excursion = await _reserve_seats(db, item.session_id, item.seats)
+            bookings.append(Booking(
+                user_id=current_user.id,
+                session_id=item.session_id,
+                seats=item.seats,
+                total_price=excursion.price * item.seats,
+                order_type=data.order_type,
+                checkout_id=data.checkout_id,
+                status="confirmed",
+                payment_status="paid",
+            ))
+        db.add_all(bookings)
+        await db.flush()
+
+    receipt = DemoOrderRead(
+        booking_ids=[booking.id for booking in bookings],
+        total_price=sum(booking.total_price for booking in bookings),
+    )
+    await db.commit()
+    return receipt
 
 
 @router.get("", response_model=Page[BookingRead])

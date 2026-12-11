@@ -8,6 +8,7 @@ from app.api.v1 import (
 from app.api.v1.admin import bookings as admin_bookings
 from app.api.v1.admin import content as admin_content
 from app.api.v1.admin import reviews as admin_reviews
+from app.api.v1.admin import sessions as admin_sessions
 from app.api.v1.admin import users as admin_users
 
 api_router = APIRouter()
@@ -29,3 +30,4 @@ api_router.include_router(admin_reviews.router)
 api_router.include_router(admin_users.router)
 api_router.include_router(admin_bookings.router)
 api_router.include_router(admin_content.router)
+api_router.include_router(admin_sessions.router)
