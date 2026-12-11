@@ -1,11 +1,12 @@
 // Вход пользователя или организации
-async function loginUser(emailOrPhone, password) {
+async function loginUser(emailOrPhone, password, accountRole) {
     const formData = new URLSearchParams();
 
     // FastAPI OAuth2PasswordRequestForm ожидает
     // поля username и password в form-urlencoded
     formData.set("username", emailOrPhone);
     formData.set("password", password);
+    if (accountRole) formData.set("account_role", accountRole);
 
     const response = await fetch(`/auth/login`, {
         method: "POST",
