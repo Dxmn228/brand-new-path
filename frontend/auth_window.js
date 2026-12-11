@@ -8,15 +8,20 @@ if (!document.getElementById('user_window')) {
         <div class="log_in">
             <p class="log_in_enter">Вход</p>
             <p class="log_in_text">Войдите в профиль с помощью email или телефона (на выбор) и пароля</p>
-            <form id ="login-form">
+            <form id="login-form" method="post">
+            <label for="login-account-role">Тип аккаунта</label>
+            <select id="login-account-role" name="account_role">
+                <option value="">Определить автоматически</option>
+                <option value="user">Личный аккаунт</option>
+                <option value="organization">Организация</option>
+            </select>
             <input
                 type="text"
                 name="identifier"
                 placeholder="Email или номер телефона"
                 class="log_in_email_or_phone_number"
                 autocomplete="username"
-                minlength="11"
-                maxlength="25"
+                maxlength="254"
                 aria-describedby="login-message"
                 required
             >
@@ -27,13 +32,13 @@ if (!document.getElementById('user_window')) {
                 class="log_in_password"
                 autocomplete="current-password"
                 minlength="8"
-                maxlength="25"
                 aria-describedby="login-message"
                 required
             >
             <button type="submit" class="log_in_submit">Войти</button>
             <p id="login-message" role="status" aria-live="polite" aria-atomic="true"></p>
             </form>
+            <a href="account_page.html#organization-registration" data-organization-registration>Зарегистрировать организацию</a>
         </div>
         <div class="registration">
             <p class="registration_task">Регистрация</p>
