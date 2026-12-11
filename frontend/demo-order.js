@@ -3,10 +3,42 @@ import { getCatalogData } from './catalog-data.js';
 const sessionDate = new Intl.DateTimeFormat('ru-RU', {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Moscow',
 });
+const loginRequired = 'Добавлять билеты в корзину и оформлять заказы можно только после входа. Войдите в аккаунт покупателя или зарегистрируйтесь.';
+
+export class OrderSignInRequiredError extends Error {
+    constructor() {
+        super(loginRequired);
+    }
+}
 
 export async function getOrderSessions(tourId) {
     const sessions = await getCatalogData('/excursions/' + encodeURIComponent(tourId) + '/sessions');
     return sessions.filter(session => session.seats_left > 0);
+}
+
+export async function requireOrderAccount() {
+    const token = sessionStorage.getItem('access_token');
+    if (!token) throw new OrderSignInRequiredError();
+
+    let account;
+    try {
+        account = await getCurrentAccount(token);
+    } catch (error) {
+        if (error.status === 401) throw new OrderSignInRequiredError();
+        throw new Error('Не удалось проверить вход в аккаунт. Попробуйте ещё раз.');
+    }
+    if (sessionStorage.getItem('access_token') !== token) throw new OrderSignInRequiredError();
+    if (account.role !== 'user') throw new Error('Покупка доступна только из аккаунта покупателя.');
+    return { id: account.id, token };
+}
+
+export async function getEligibleOrderSessions(tourId, verifiedAccount) {
+    const { token } = verifiedAccount ?? await requireOrderAccount();
+    if (sessionStorage.getItem('access_token') !== token) throw new OrderSignInRequiredError();
+    const sessions = await getOrderSessions(tourId);
+    if (sessionStorage.getItem('access_token') !== token) throw new OrderSignInRequiredError();
+    if (!sessions.length) throw new Error('У этой экскурсии пока нет доступных сеансов.');
+    return sessions;
 }
 
 export function setSessionOptions(select, sessions, seats) {
@@ -23,7 +55,7 @@ export function setSessionOptions(select, sessions, seats) {
 
 export async function submitDemoOrder(orderType, items) {
     const token = sessionStorage.getItem('access_token');
-    if (!token) throw new Error('Войдите в личный кабинет, чтобы оформить заказ.');
+    if (!token) throw new OrderSignInRequiredError();
 
     const key = 'brand-new-path.checkout.' + orderType;
     const signature = JSON.stringify(items);
@@ -43,7 +75,7 @@ export async function submitDemoOrder(orderType, items) {
     }
 
     const result = await response.json().catch(() => null);
-    if (response.status === 401) throw new Error('Войдите в личный кабинет, чтобы оформить заказ.');
+    if (response.status === 401) throw new OrderSignInRequiredError();
     if (!response.ok || !result) {
         throw new Error(typeof result?.detail === 'string' ? result.detail : 'Не удалось сохранить заказ.');
     }
