@@ -3,6 +3,16 @@ const authControls = document.querySelector('#auth_controls');
 const accountIcon = document.querySelector('#account_icon');
 const adminPanelLink = document.querySelector('#admin-panel-link');
 let authCheckVersion = 0;
+let accountState = { status: 'checking', account: null };
+
+function getAccountState() {
+    return accountState;
+}
+
+function publishAccountState(status, account = null) {
+    accountState = { status, account };
+    document.dispatchEvent(new CustomEvent('account-state', { detail: accountState }));
+}
 
 document.querySelectorAll('.enter_user').forEach(button => {
     button.addEventListener('click', open_user_window);
@@ -11,6 +21,7 @@ document.querySelectorAll('.enter_user').forEach(button => {
 user_window?.querySelectorAll('.exit_button').forEach(button => {
     button.addEventListener('click', close_user_window);
 });
+user_window?.querySelector('[data-organization-registration]')?.addEventListener('click', close_user_window);
 
 function updateAuthUI(isAuthenticated, isAdmin = false) {
     if (authControls) authControls.hidden = isAuthenticated;
@@ -32,6 +43,7 @@ async function checkAuthentication() {
     const token = sessionStorage.getItem('access_token');
     if (!token) {
         updateAuthUI(false);
+        publishAccountState('guest');
         return false;
     }
 
@@ -40,12 +52,14 @@ async function checkAuthentication() {
         // Ответ старой проверки не должен отменять новый успешный вход.
         if (version !== authCheckVersion || sessionStorage.getItem('access_token') !== token) return false;
         updateAuthUI(true, account.role === 'user' && account.is_admin);
+        publishAccountState('signed-in', account);
         return true;
     } catch (error) {
         if (version !== authCheckVersion || sessionStorage.getItem('access_token') !== token) return false;
         if (error.status === 401) sessionStorage.removeItem('access_token');
         // При временной ошибке сервера сохраняем токен для повторной проверки.
         updateAuthUI(false);
+        publishAccountState(error.status === 401 ? 'guest' : 'unavailable');
         return false;
     }
 }
@@ -54,6 +68,7 @@ async function checkAuthentication() {
 updateAuthUI(false);
 checkAuthentication();
 window.addEventListener('focus', checkAuthentication);
+window.addEventListener('pageshow', event => { if (event.persisted) checkAuthentication(); });
 
 function close_user_window() {
     if (user_window) {
@@ -75,6 +90,8 @@ if (loginForm && loginMessage) {
 
     loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
+        const submitButton = loginForm.querySelector('button[type="submit"]');
+        if (submitButton.disabled) return;
 
         const emailOrPhone =
             loginForm.elements.identifier.value.trim();
@@ -85,14 +102,10 @@ if (loginForm && loginMessage) {
         loginMessage.dataset.state = "pending";
         loginMessage.textContent = "Выполняется вход...";
 
-        const submitButton = loginForm.querySelector(
-            'button[type="submit"]'
-        );
-
         submitButton.disabled = true;
 
         try {
-            const data = await loginUser(emailOrPhone, password);
+            const data = await loginUser(emailOrPhone, password, loginForm.elements.account_role?.value);
 
             // Сохраняем access-токен на время текущей вкладки.
             sessionStorage.setItem(
@@ -105,9 +118,11 @@ if (loginForm && loginMessage) {
 
             authCheckVersion++;
             updateAuthUI(true);
+            publishAccountState('checking');
+            document.dispatchEvent(new Event('account-login'));
             loginForm.elements.password.value = "";
             accountIcon?.querySelector('.account_button')?.focus();
-            if (adminPanelLink) checkAuthentication();
+            checkAuthentication();
 
         } catch (error) {
             loginMessage.dataset.state = "error";
