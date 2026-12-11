@@ -1,0 +1,100 @@
+.guides-layout {
+    inline-size: min(1050px, calc(100% - 2rem));
+    margin-inline: auto;
+}
+
+.guides-page {
+    box-sizing: border-box;
+    inline-size: min(100%, 58rem);
+    margin: 2rem auto 4rem;
+    padding: clamp(1rem, 4vw, 3rem);
+    background: white;
+    border-radius: 1.25rem;
+}
+
+.guides-page h1,
+.guide-info h2 {
+    margin: 0;
+    font-family: 'Dela Gothic One', Arial, sans-serif;
+}
+
+.guides-page h1 {
+    margin-block-end: 1.5rem;
+    font-size: clamp(1.75rem, 1rem + 2vw, 2.75rem);
+    font-weight: 300;
+}
+
+@media (min-width: 60rem) {
+    .guides-layout {
+        display: grid;
+        grid-template-columns: 7.25rem minmax(0, 1fr);
+        column-gap: 2rem;
+    }
+}
+
+.guide-card {
+    display: grid;
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1rem, 3vw, 2rem);
+    padding-block: 1.5rem;
+}
+
+.guide-card + .guide-card {
+    border-block-start: 1px solid #d9d9d9;
+}
+
+.guide-portrait {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    border-radius: 1rem;
+}
+
+.guide-info {
+    display: grid;
+    gap: 0.75rem;
+    font-size: 1.125rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.guide-info h2 {
+    font-size: 1.375rem;
+    font-weight: 300;
+}
+
+.guide-info p,
+.guide-facts,
+.guide-info h3,
+.guide-tours,
+.guide-tours dd {
+    margin: 0;
+}
+
+.guide-info h3 {
+    font-size: 1.125rem;
+}
+
+.guide-tours dt {
+    font-weight: 700;
+}
+
+.guide-tours dd + dt {
+    margin-block-start: 0.625rem;
+}
+
+.guide-facts {
+    padding-inline-start: 1.25rem;
+    color: #553773;
+}
+
+@media (max-width: 37rem) {
+    .guide-card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .guide-portrait {
+        max-inline-size: 12rem;
+    }
+}

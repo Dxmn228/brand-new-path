@@ -1,183 +1,503 @@
-html,body {
-    height:100%;
-    background-color: rgb(217, 217, 217);
-    margin:0;
-    overflow-x:hidden;
-    min-height:100%;
-    padding-bottom:1500px;
+html {
+    --page-background: rgb(217, 217, 217);
+    --brand-font: 'Dela Gothic One', Arial, sans-serif;
+    min-block-size: 100%;
+    background: var(--page-background);
 }
-
-.header{
-    position:absolute;
-    border:none;
-    margin:0;
-    font-family: 'Dela Gothic One',Arial; font-style:'Regular';
+body {
+    margin: 0;
+    min-block-size: 100dvh;
+    font-family: 'Alice', Arial, sans-serif;
 }
-.enter_main_page {
-    position:absolute;
-    width:277.95px;
-    height:50px;
-    top:15px; left:22px;
-    background-color:transparent; border:none;
-    cursor:pointer; z-index:1;
+html [data-reveal][data-aos]:focus-within {
+    opacity: 1;
+    transform: none;
+    transition: none;
 }
-.new_path{
-    left:22px; top:5px;
-    font-size:40px;
+@media (prefers-reduced-motion: reduce) {
+    [data-reveal][data-aos] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
 }
-.enter{
-    right:28px; top:11px;
-    font-size:32px;
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem clamp(1rem, 3vw, 2rem);
+    background: white;
+    font-family: var(--brand-font);
 }
-.body_of_profile{
-    right:146.2px; top:38px;
+.header button {
+    color: inherit;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    min-block-size: 3rem;
+    cursor: pointer;
+    font: inherit;
 }
-.head_of_profile{
-    right:150px; top:14px;
+.header .new_path {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 3rem;
+    color: inherit;
+    font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    text-align: start;
+    text-decoration: none;
 }
-.enter_user{
-    position:absolute;
-    width:150px;
-    height:54px;
-    top:11px; right:28px;
-    background-color:transparent; border:none;
-    cursor:pointer;
+.header :is(.new_path, .account_button):focus-visible {
+    outline: 2px solid #553773;
+    outline-offset: 3px;
 }
-.account_button {
-    position:absolute;
-    width:52px;
-    height:55px;
-    top:14px; right:110px;
-    background-color:transparent; border:none;
-    cursor:pointer; z-index: 1;
+#auth_controls, #account_icon {
+    margin-inline-start: auto;
 }
-#auth_controls[hidden],
-#account_icon[hidden] {
+#auth_controls[hidden], #account_icon[hidden] {
     display: none;
 }
-.account_background {
-    right:110px; top:14px;
+.header .enter_user {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: clamp(1.25rem, 1rem + 1vw, 2rem);
 }
-.account_body {
-    right:113.5px; top:39.5px;
+/* The separate SVG pieces intentionally overlap within their icon. */
+.profile_icon, .header .account_button {
+    position: relative;
+    display: block;
+    inline-size: 3.25rem;
+    block-size: 3.5rem;
+    flex: none;
 }
-.account_head {
-    right:119px; top:26px; 
+.profile_icon img, .account_button img {
+    position: absolute;
+    display: block;
+    pointer-events: none;
 }
-.middle{
-    position:absolute;
-    margin:0;
+.body_of_profile { inset-inline-start: 0.25rem; inset-block-end: 0; }
+.head_of_profile { inset-inline-start: 0.5rem; inset-block-start: 0; }
+.account_background { inset: 0; }
+.account_body { inset-inline-start: 0.22rem; inset-block-start: 1.6rem; }
+.account_head { inset-inline-start: 0.56rem; inset-block-start: 0.75rem; }
+.header-with-search {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+        "brand account"
+        "search search";
+    row-gap: 0.75rem;
 }
-.main_picture{
-    left:700px; top:110px;
-    border-radius:39px;
-    box-shadow: 0 5px 10px -5px rgba(0,0,0,0.8);
+.header-with-search .new_path {
+    grid-area: brand;
+    justify-self: start;
 }
-.tour_of_Moscow{
-    font-family: 'Marck Script',Arial; font-style:'Regular'; font-size:41px; color: rgb(255, 255, 255);
-    -webkit-text-stroke: 0.5px rgb(160,47,212);
+.header-with-search > :is(#auth_controls, #account_icon) {
+    grid-area: account;
+    justify-self: end;
+}
+.excursion-search,
+.excursion-search-feedback {
+    font: 1rem/1.4 system-ui, sans-serif;
+}
+.excursion-search {
+    display: block;
+    grid-area: search;
+    inline-size: 100%;
+    min-inline-size: 0;
+}
+.excursion-search-feedback {
+    inline-size: min(36rem, calc(100% - 2rem));
+    margin-inline: auto;
+}
+@media (min-width: 75rem) {
+    .header-with-search {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 36rem) minmax(0, 1fr);
+        grid-template-areas: "brand search account";
+    }
+}
+.excursion-search-controls {
+    display: flex;
+    gap: 0.5rem;
+    inline-size: min(100%, 36rem);
+    margin-inline: auto;
+}
+.excursion-search input,
+.excursion-search button {
+    box-sizing: border-box;
+    min-block-size: 3rem;
+    border-radius: 0.625rem;
+    padding: 0.5rem 0.875rem;
+    font: inherit;
+}
+.excursion-search input {
+    flex: 1;
+    min-inline-size: 0;
+    border: 1px solid #897496;
+    background: white;
+    color: #25202c;
+}
+.excursion-search button {
+    border: 0;
+    background: #553773;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+.excursion-search button:hover {
+    background: #432950;
+}
+.excursion-search :is(input, button):focus-visible {
+    outline: 2px solid #553773;
+    outline-offset: 2px;
+}
+#excursion-search-status {
+    margin: 0;
+}
+#excursion-search-status:not(:empty) {
+    margin-block-start: 0.75rem;
+}
+.excursion-search-results:not([hidden]) {
+    display: grid;
+    gap: 1px;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.excursion-search-results li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.375rem;
+    background: white;
+    overflow-wrap: anywhere;
+}
+.page_content {
+    --section-gap: clamp(2rem, 5vw, 4rem);
+    inline-size: min(1050px, calc(100% - 2rem));
+    margin-inline: auto;
+    padding-block: 2rem 4rem;
+    display: grid;
+    gap: var(--section-gap);
+}
+.middle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+}
+.main_picture {
+    grid-area: 1 / 1;
+    border-radius: 39px;
+    box-shadow: 0 5px 10px -5px rgb(0 0 0 / 80%);
+}
+.tour_of_Moscow {
+    grid-area: 1 / 1;
+    align-self: start;
+    z-index: 1;
+    margin: 1rem;
+    text-align: center;
+    font: clamp(1.5rem, 1rem + 2vw, 2.56rem) 'Marck Script', cursive;
+    color: white;
+    text-shadow: 0 1px 4px #432950;
+    -webkit-text-stroke: 0.5px rgb(160, 47, 212);
+}
+.middle_walk {
+    max-inline-size: 52rem;
+    margin: 0;
+    margin-block-start: calc(1.5rem - var(--section-gap));
+    justify-self: center;
+    text-align: center;
+    font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    line-height: 1.3;
+}
+.guides-shortcut {
+    position: sticky;
+    inset-block-start: 0;
+    justify-self: start;
+    z-index: 5;
+}
+.guides-button {
+    position: relative;
+    z-index: 0;
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-block-size: 3rem;
+    padding: 0.375rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    background: var(--page-background);
+    color: #842667;
+    font: clamp(1.125rem, 1.65vw, 1.5rem)/1.2 var(--brand-font);
     white-space: nowrap;
-    left:791px; top:118px;
+    text-decoration: none;
+    text-underline-offset: 0.2em;
 }
-.middle_walk{
-    font-family: 'Alice',Arial; font-style:'Regular'; font-size:40px; text-align:center;
-    left:575px; top:510px;
-    width:819px;
+.guides-button[hidden] {
+    display: none;
 }
-.tour_of_churches{
-    position:absolute;
-    margin:0;
-    font-family:'Alice',Arial; font-style:'Regular';
-    border-radius:20px;
+.guides-button:hover {
+    color: #65174d;
 }
-.church{
-    width:236px;
-    font-size:28px; text-align:left;
-    left:435px; top:705px;
+.guides-button:hover::before {
+    content: "";
+    position: absolute;
+    inset: -0.875rem;
+    z-index: -1;
+    border-radius: 1.625rem;
+    background: rgb(153 65 132 / 26%);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 0 1.25rem rgb(132 38 103 / 24%);
+    pointer-events: none;
 }
-.pokrovski_img{
-    left:435px; top:790px;
+.guides-button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
 }
-.pokrovski_write{
-    width:266px;
-    font-size:24px;
-    left:475px; top:1010px;
+.guides-shortcut-stack {
+    --guides-nav-gap: 1.25rem;
+    --guides-stack-offset: calc(3rem + var(--guides-nav-gap));
 }
-.novodevichi_img{
-    left:825px; top:790px;
+.guides-nav {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    inline-size: max-content;
+    gap: var(--guides-nav-gap);
 }
-.novodevichi_write{
-    width:278px;
-    font-size:24px;
-    left:856px; top:1010px;
+.guides-nav .guides-button {
+    font-size: clamp(1rem, 1.6vw, 1.5rem);
 }
-.and_more_tour_of_churches{
-    width:243px;
-    font-size:32px;
-    left:1230px; top:860px;
+.guides-nav .guides-button:hover {
+    z-index: 1;
 }
-.animals_world{
-    position:absolute;
-    margin:0;
-    font-family:'Alice',Arial; font-style:'Regular';
+@media (min-width: 60rem) {
+    .guides-shortcut {
+        position: static;
+        grid-area: 2 / 1 / span 4;
+        justify-self: stretch;
+        margin-block-start: calc(1.5rem - var(--section-gap));
+        margin-inline-start: calc(
+            clamp(1rem, (100vw - 1050px) / 2, 8vw)
+            - max(1rem, (100vw - var(--guides-layout-width, 1050px)) / 2)
+        );
+    }
+    .guides-shortcut-aligned {
+        /* Align with the home page's intro below the hero photo. */
+        --guides-start-offset: calc(374px + 3.5rem);
+        grid-area: 1 / 1;
+        margin-block-start: 0;
+        padding-block-start: calc(
+            var(--guides-start-offset) - var(--guides-layout-top, 0px) - var(--guides-stack-offset, 0px)
+        );
+    }
+    .page_content .guides-shortcut-stack {
+        margin-block-start: calc(1.5rem - var(--section-gap) - var(--guides-stack-offset));
+    }
+    .guides-shortcut > :is(.guides-button, .guides-nav) {
+        position: sticky;
+        inset-block-start: calc(50vh - 1.5rem - var(--guides-stack-offset, 0px));
+        inset-block-start: calc(50dvh - 1.5rem - var(--guides-stack-offset, 0px));
+        vertical-align: top;
+        align-items: flex-start;
+    }
+    .page_content {
+        grid-template-columns: 7.25rem minmax(0, 1fr) 7.25rem;
+        column-gap: 2rem;
+    }
+    .middle {
+        grid-column: 1 / -1;
+    }
+    .middle_walk {
+        grid-area: 2 / 2;
+    }
+    .tour_of_churches, .animals_world, .culture {
+        grid-column: 2 / -1;
+    }
 }
-.animals{
-    width:236px;
-    font-size:28px;
-    left:435px; top:1130px;
+.tour_of_churches, .animals_world, .culture {
+    display: grid;
+    grid-template-columns: minmax(0, 344px) minmax(0, 381px);
+    justify-content: start;
+    gap: 1.5rem clamp(1rem, 3vw, 46px);
+    align-items: center;
+    min-inline-size: 0;
 }
-.monkey_planet_img{
-    left:435px; top:1185px;
-    border-radius:50px;
+.tour-title {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: normal;
 }
-.monkey_planet_write{
-    width:236px;
-    font-size:24px;
-    left:508px; top:1465px;
+.tour-title a {
+    color: inherit;
+    text-decoration-thickness: 1px;
+    text-underline-offset: .15em;
 }
-.farm_vdnh_img{
-    left:825px; top:1200px;
-    border-radius:35px;
+.tour-title a:hover, .tour-title a:focus-visible {
+    color: #65174d;
 }
-.farm_vdnh_write{
-    width:296px;
-    font-size:24px;
-    left:867px; top:1465px;
+.tour_card {
+    position: relative;
+    --photo-width: 344px;
+    display: grid;
+    gap: 1rem;
+    align-self: start;
+    justify-self: start;
+    inline-size: min(100%, var(--photo-width));
+    min-inline-size: 0;
+    margin: 0;
+    text-align: center;
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
 }
-.and_more_animals_world{
-    width:243px;
-    font-size:32px;
-    left:1230px; top:1300px;
+.main_picture, .tour_card img {
+    display: block;
+    max-inline-size: 100%;
+    block-size: auto;
 }
-.culture{
-    position:absolute;
-    margin:0;
-    font-family:'Alice',Arial; font-style:'Regular';
-    border-radius:20px;
+.tour_card img {
+    border-radius: 1.25rem;
 }
-.education{
-    width:340px;
-    font-size:28px; text-align:left;
-    left:435px; top:1585px;
+.animals_world .tour_card:nth-of-type(2) { --photo-width: 381px; }
+.tour_card .monkey_planet_img { border-radius: 50px; }
+.tour_card .farm_vdnh_img { border-radius: 35px; }
+.place-card-link {
+    color: inherit;
+    text-underline-offset: 0.15em;
 }
-.patriarshi_img{
-    left:435px; top:1640px;
+.place-card-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
 }
-.patriarshi_write{
-    width:222px;
-    font-size:24px;
-    left:491px; top:1860px;
+.place-card-link:focus-visible::after {
+    outline: 2px solid #553773;
+    outline-offset: 4px;
+    border-radius: 0.75rem;
 }
-.evreiski_museum_img{
-    left:825px; top:1640px;
+.quick-buy {
+    position: relative;
+    z-index: 1;
+    display: block;
+    max-inline-size: 100%;
+    min-block-size: 3rem;
+    margin: 0.625rem auto 0;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.625rem;
+    background: #553773;
+    color: white;
+    font: 600 1rem/1.3 system-ui, sans-serif;
 }
-.evreiski_museum_write{
-    width:197px;
-    font-size:24px;
-    left:896px; top:1860px;
+.quick-buy:enabled {
+    cursor: pointer;
 }
-.and_more_culture{
-    width:243px;
-    font-size:32px;
-    left:1230px; top:1715px;
+.quick-order {
+    box-sizing: border-box;
+    inline-size: min(28rem, calc(100% - 2rem));
+    padding: clamp(1rem, 4vw, 2rem);
+    border: 0;
+    border-radius: 1.25rem;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+.quick-order::backdrop { background: rgb(36 23 48 / 55%); }
+.quick-order h2 { margin: 0; color: #65174d; }
+#quick-order-tour { font-weight: 700; }
+#quick-order-session {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 3rem;
+    margin-block: .25rem .75rem;
+    font: inherit;
+}
+#quick-order-quantity {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 6rem;
+    margin-block-start: .25rem;
+    padding: .5rem;
+    font: inherit;
+}
+.quick-order-close {
+    min-block-size: 2.75rem;
+    padding: .4rem .8rem;
+    border: 1px solid #897496;
+    border-radius: .625rem;
+    background: white;
+    color: #553773;
+    font: inherit;
+    cursor: pointer;
+}
+.cart-link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .22em;
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: .3rem .5rem;
+    color: #aa403d;
+    font: 600 clamp(1.25rem, 1rem + .55vw, 1.5rem)/1.3 'Inter', system-ui, sans-serif;
+    font-size-adjust: from-font;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-decoration: none;
+}
+.cart-link:hover,
+.cart-link:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+.cart-nav-entry { position: relative; }
+.cart-notice {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 100%;
+    inline-size: 13rem;
+    max-inline-size: calc(100vw - 2rem);
+    box-sizing: border-box;
+    border-radius: .6rem;
+    background: white;
+    color: #553773;
+    font: 500 .95rem/1.35 system-ui, sans-serif;
+    pointer-events: none;
+}
+.cart-notice:not(:empty) {
+    padding: .5rem .75rem;
+    box-shadow: 0 .15rem .65rem #39234224;
+}
+.cart-notice strong {
+    display: block;
+    margin-block-end: .25rem;
+    color: #36234a;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+.cart-count-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.quick-buy:disabled {
+    background: #e6deed;
+    border-color: #897496;
+    color: #4c365c;
+}
+@media (max-width: 38rem) {
+    .tour_of_churches, .animals_world, .culture {
+        grid-template-columns: minmax(0, 381px);
+    }
+}
+@media (width < 60rem) {
+    .tour_of_churches, .animals_world, .culture {
+        scroll-margin-block-start: 8rem;
+    }
 }

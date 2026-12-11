@@ -1,24 +1,21 @@
 const user_window = document.querySelector('.user_window');
 const authControls = document.querySelector('#auth_controls');
 const accountIcon = document.querySelector('#account_icon');
+const adminPanelLink = document.querySelector('#admin-panel-link');
 let authCheckVersion = 0;
 
-// Переход на главную страницу по кнопке в шапке.
-document.querySelectorAll('.enter_main_page').forEach(button => {
-    button.addEventListener('click', () => {
-        window.location.href = './index.html';
-    });
+document.querySelectorAll('.enter_user').forEach(button => {
+    button.addEventListener('click', open_user_window);
 });
 
-document.querySelectorAll('.account_button').forEach(button => {
-    button.addEventListener('click', () => {
-        window.location.href = './account_page.html';
-    });
+user_window?.querySelectorAll('.exit_button').forEach(button => {
+    button.addEventListener('click', close_user_window);
 });
 
-function updateAuthUI(isAuthenticated) {
+function updateAuthUI(isAuthenticated, isAdmin = false) {
     if (authControls) authControls.hidden = isAuthenticated;
     if (accountIcon) accountIcon.hidden = !isAuthenticated;
+    if (adminPanelLink) adminPanelLink.hidden = !isAuthenticated || !isAdmin;
     if (isAuthenticated) close_user_window();
 }
 
@@ -39,10 +36,10 @@ async function checkAuthentication() {
     }
 
     try {
-        await getCurrentAccount(token);
+        const account = await getCurrentAccount(token);
         // Ответ старой проверки не должен отменять новый успешный вход.
         if (version !== authCheckVersion || sessionStorage.getItem('access_token') !== token) return false;
-        updateAuthUI(true);
+        updateAuthUI(true, account.role === 'user' && account.is_admin);
         return true;
     } catch (error) {
         if (version !== authCheckVersion || sessionStorage.getItem('access_token') !== token) return false;
@@ -110,6 +107,7 @@ if (loginForm && loginMessage) {
             updateAuthUI(true);
             loginForm.elements.password.value = "";
             accountIcon?.querySelector('.account_button')?.focus();
+            if (adminPanelLink) checkAuthentication();
 
         } catch (error) {
             loginMessage.dataset.state = "error";

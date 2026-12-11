@@ -1,0 +1,22 @@
+export async function adminRequest(path, { method = 'GET', body, signal } = {}) {
+    const token = sessionStorage.getItem('access_token');
+    const headers = { Authorization: 'Bearer ' + token };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+    const response = await fetch('/admin/' + path, {
+        method, headers, signal, cache: 'no-store',
+        body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (response.status === 204) return null;
+
+    const data = await response.json().catch(() => null);
+    if (response.ok && data !== null) return data;
+
+    const detail = data?.detail;
+    const message = response.status === 401 ? 'Сессия истекла. Войди в панель снова.'
+        : response.status === 403 ? 'Для этого действия нужны права администратора.'
+        : typeof detail === 'string' ? detail
+        : Array.isArray(detail) ? detail.map(item => item.msg).join('. ')
+        : 'Не удалось получить ответ от сервера.';
+    throw new Error(message);
+}
