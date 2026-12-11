@@ -74,8 +74,7 @@ for (const form of document.querySelectorAll('[data-content-form]')) {
         const body = {};
         for (const [key, value] of data) {
             if (!value.trim()) continue;
-            body[key] = key === 'is_published' ? value === 'true'
-                : key === 'guide_id' ? Number(value) : value.trim();
+            body[key] = key === 'is_published' ? value === 'true' : value.trim();
         }
         const message = form.querySelector('[role="status"]');
         if (!Object.keys(body).length) {

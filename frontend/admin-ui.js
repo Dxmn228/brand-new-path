@@ -5,6 +5,7 @@ const submit = document.querySelector('#dialog-submit');
 const cancel = document.querySelector('#close-dialog');
 const dialogStatus = document.querySelector('#dialog-status');
 let submitAction;
+let afterSuccess;
 
 export function setStatus(element, message, error = false) {
     element.textContent = message;
@@ -49,12 +50,14 @@ export function actionGroup(...buttons) {
     return group;
 }
 
-export function openDialog({ title, label, content, action }) {
+export function openDialog({ title, label, content, action, danger = false, onSuccess }) {
     document.querySelector('#dialog-title').textContent = title;
     fields.replaceChildren(content);
     submit.textContent = label;
+    submit.classList.toggle('danger', danger);
     setStatus(dialogStatus, '');
     submitAction = action;
+    afterSuccess = onSuccess;
     dialog.showModal();
     (fields.querySelector('input, textarea, select') || cancel).focus();
 }
@@ -71,11 +74,13 @@ form.addEventListener('submit', async event => {
     setStatus(dialogStatus, 'Сохраняем изменения…');
     try {
         await submitAction(new FormData(form));
-        dialog.close();
     } catch (error) {
         setStatus(dialogStatus, error.message, true);
+        return;
     } finally {
         submit.disabled = false;
         cancel.disabled = false;
     }
+    dialog.close();
+    await afterSuccess?.();
 });
