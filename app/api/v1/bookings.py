@@ -274,6 +274,7 @@ async def cancel_booking(
         select(ExcursionSession)
         .where(ExcursionSession.id == booking.session_id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
 
     booking.status = "cancelled"
@@ -282,7 +283,7 @@ async def cancel_booking(
         booking.payment_status = "refunded"
 
     # Если сессия была закрыта (мест не было), после отмены открываем
-    if session is not None and session.status == "closed":
+    if session is not None and session.status == "closed" and session.starts_at > booking.cancelled_at:
         session.status = "open"
 
     await db.commit()

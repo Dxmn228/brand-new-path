@@ -1,6 +1,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import Select, cast, exists, func, nullslast, or_, select, text
@@ -21,6 +22,7 @@ from app.schemas.pagination import Page
 from app.schemas.place import PlacePreview
 
 router = APIRouter(prefix="/excursions", tags=["Excursions"])
+MOSCOW = ZoneInfo("Europe/Moscow")
 
 SortBy = Literal[
     "relevance", "new",
@@ -46,10 +48,8 @@ async def _catalog_columns(db: AsyncSession) -> set[tuple[str, str]]:
     return set(rows.tuples())
 
 
-def _dt_utc(d: date, *, end_of_day: bool = False) -> datetime:
-    if end_of_day:
-        return datetime.combine(d + timedelta(days=1), time.min, tzinfo=timezone.utc)
-    return datetime.combine(d, time.min, tzinfo=timezone.utc)
+def _moscow_midnight(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=MOSCOW)
 
 
 def _build_order_by(sort_by: str, tsq: Any | None):
@@ -119,14 +119,24 @@ def _build_catalog_query(
             ))
 
     if date_from or date_to:
+        occupied = (
+            select(func.coalesce(func.sum(Booking.seats), 0))
+            .where(
+                Booking.session_id == ExcursionSession.id,
+                Booking.status.in_(("pending", "confirmed")),
+            )
+            .scalar_subquery()
+        )
         session_conds = [
             ExcursionSession.excursion_id == Excursion.id,
             ExcursionSession.status == "open",
+            ExcursionSession.starts_at > func.now(),
+            ExcursionSession.seats_total > occupied,
         ]
         if date_from:
-            session_conds.append(ExcursionSession.starts_at >= _dt_utc(date_from))
-        if date_to:
-            session_conds.append(ExcursionSession.starts_at < _dt_utc(date_to, end_of_day=True))
+            session_conds.append(ExcursionSession.starts_at >= _moscow_midnight(date_from))
+        if date_to and date_to < date.max:
+            session_conds.append(ExcursionSession.starts_at < _moscow_midnight(date_to + timedelta(days=1)))
         conditions.append(exists().where(*session_conds))
 
     if price_min is not None:

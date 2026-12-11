@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -40,16 +40,22 @@ class SessionUpdate(BaseModel):
 
 class AdminSessionRead(SessionPublic):
     excursion_id: int
+    ends_at: datetime
 
 
-def _session_read(session: ExcursionSession, occupied: int) -> AdminSessionRead:
+def _session_read(session: ExcursionSession, occupied: int, duration_minutes: int) -> AdminSessionRead:
+    ends_at = session.starts_at + timedelta(minutes=duration_minutes)
+    status = session.status
+    if status == "open" and session.starts_at <= datetime.now(timezone.utc):
+        status = "closed"
     return AdminSessionRead(
         id=session.id,
         excursion_id=session.excursion_id,
         starts_at=session.starts_at,
+        ends_at=ends_at,
         seats_total=session.seats_total,
         seats_left=max(0, session.seats_total - occupied),
-        status=session.status,
+        status=status,
     )
 
 
@@ -94,23 +100,31 @@ def _occupied_seats():
 @router.get("", response_model=list[AdminSessionRead])
 async def list_sessions(
     excursion_id: int = Query(gt=0),
+    include_past: bool = True,
     db: AsyncSession = Depends(get_db),
 ):
-    rows = (await db.execute(
-        select(ExcursionSession, _occupied_seats())
+    query = (
+        select(ExcursionSession, _occupied_seats(), Excursion.duration_minutes)
+        .join(Excursion, Excursion.id == ExcursionSession.excursion_id)
         .outerjoin(Booking, Booking.session_id == ExcursionSession.id)
         .where(ExcursionSession.excursion_id == excursion_id)
-        .group_by(ExcursionSession.id)
+        .group_by(ExcursionSession.id, Excursion.duration_minutes)
         .order_by(ExcursionSession.starts_at.desc())
-    )).all()
-    return [_session_read(session, occupied) for session, occupied in rows]
+    )
+    if not include_past:
+        query = query.where(ExcursionSession.starts_at > func.now())
+    rows = (await db.execute(query)).all()
+    return [_session_read(session, occupied, duration) for session, occupied, duration in rows]
 
 
 @router.post("", response_model=AdminSessionRead, status_code=status.HTTP_201_CREATED)
 async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db)):
-    maximum = await db.scalar(select(Excursion.max_participants).where(Excursion.id == data.excursion_id))
-    if maximum is None:
+    excursion = (await db.execute(
+        select(Excursion.max_participants, Excursion.duration_minutes).where(Excursion.id == data.excursion_id)
+    )).one_or_none()
+    if excursion is None:
         raise HTTPException(404, "Экскурсия не найдена.")
+    maximum, duration = excursion
     starts_at = _start_time(data.starts_at)
     _ensure_future(starts_at)
     _ensure_capacity(data.seats_total, maximum)
@@ -119,20 +133,20 @@ async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db)
     )
     db.add(session)
     await _commit_session(db)
-    return _session_read(session, 0)
+    return _session_read(session, 0, duration)
 
 
 @router.patch("/{session_id}", response_model=AdminSessionRead)
 async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession = Depends(get_db)):
     row = (await db.execute(
-        select(ExcursionSession, Excursion.max_participants)
+        select(ExcursionSession, Excursion.max_participants, Excursion.duration_minutes)
         .join(Excursion, Excursion.id == ExcursionSession.excursion_id)
         .where(ExcursionSession.id == session_id)
         .with_for_update(of=ExcursionSession, key_share=True)
     )).one_or_none()
     if row is None:
         raise HTTPException(404, "Сеанс не найден.")
-    session, maximum = row
+    session, maximum, duration = row
     occupied = await db.scalar(select(_occupied_seats()).where(Booking.session_id == session.id))
     if data.starts_at is not None:
         starts_at = _start_time(data.starts_at)
@@ -143,8 +157,13 @@ async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession 
         _ensure_capacity(data.seats_total, maximum, occupied)
         if session.status == "open" and data.seats_total == occupied:
             session.status = "closed"
-        elif session.status == "closed" and session.seats_total == occupied < data.seats_total:
+        elif (
+            session.status == "closed" and session.seats_total == occupied < data.seats_total
+            and session.starts_at > datetime.now(timezone.utc)
+        ):
             session.status = "open"
         session.seats_total = data.seats_total
+    if session.status == "open" and session.starts_at <= datetime.now(timezone.utc):
+        session.status = "closed"
     await _commit_session(db)
-    return _session_read(session, occupied)
+    return _session_read(session, occupied, duration)
