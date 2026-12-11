@@ -39,17 +39,19 @@ class PlaceExcursion(BaseModel):
     title: str
 
 
-class PlaceRead(BaseModel):
+class PlacePreview(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
 
     id: int
     slug: str
     title: str
+    photo_url: str
+
+
+class PlaceRead(PlacePreview):
     description: str
     address: str
     latitude: float
     longitude: float
-    photo_url: str
     excursion_id: int | None = None
     excursion: PlaceExcursion | None = None

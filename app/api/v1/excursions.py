@@ -18,6 +18,7 @@ from app.models.place import Place
 from app.models.theme import Theme
 from app.schemas.excursion import ExcursionRead, ExcursionShort, RoutePointRead, SessionPublic
 from app.schemas.pagination import Page
+from app.schemas.place import PlacePreview
 
 router = APIRouter(prefix="/excursions", tags=["Excursions"])
 
@@ -39,6 +40,7 @@ async def _catalog_columns(db: AsyncSession) -> set[tuple[str, str]]:
         FROM information_schema.columns
         WHERE table_schema = 'public'
           AND ((table_name = 'excursions' AND column_name IN ('slug', 'travel_mode'))
+            OR (table_name = 'places' AND column_name = 'excursion_id')
             OR (table_name = 'route_points' AND column_name = 'place_id'))
     """))
     return set(rows.tuples())
@@ -275,12 +277,24 @@ async def get_public_excursion(
     if excursion is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Экскурсия не найдена")
     result = ExcursionRead.model_validate(excursion)
+    if ("places", "excursion_id") in columns:
+        places = await db.execute(
+            select(Place.id, Place.slug, Place.title, Place.photo_url)
+            .where(Place.excursion_id == excursion_id)
+            .order_by(Place.id)
+        )
+        result.places = [PlacePreview.model_validate(place) for place in places.mappings()]
+
     if ("route_points", "place_id") not in columns:
         return result
 
     points = await db.execute(
         select(RoutePoint, Place.slug, Place.address, Place.photo_url)
-        .outerjoin(Place, Place.id == RoutePoint.place_id)
+        .outerjoin(
+            Place,
+            (Place.id == RoutePoint.place_id)
+            & or_(Place.excursion_id == excursion_id, Place.excursion_id.is_(None)),
+        )
         .where(RoutePoint.excursion_id == excursion_id)
         .order_by(RoutePoint.position, RoutePoint.id)
     )

@@ -3,6 +3,7 @@ from decimal import Decimal
 from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 from app.schemas.guide import GuideShort
+from app.schemas.place import PlacePreview
 
 
 class ThemeRead(BaseModel):
@@ -124,6 +125,7 @@ class ExcursionRead(BaseModel):
     themes: list[ThemeRead] = []
     photos: list[ExcursionPhotoRead] = []
     route_points: list[RoutePointRead] = Field(default_factory=list)
+    places: list[PlacePreview] = Field(default_factory=list)
     cover_url: str | None = None
 
     model_config = {"from_attributes": True}
