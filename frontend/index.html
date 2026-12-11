@@ -3,78 +3,91 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/aos@next/dist/aos.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Marck+Script&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Alice&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Alice&amp;family=Inter:wght@600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="header.css">
     <link rel="stylesheet" href="enter_user.css">
     <link rel="stylesheet" href="registration_user.css">
+    <link rel="stylesheet" href="excursions.css">
     <title>Лучший сайт для покупки билетов и продвижения экскурсий</title>
 </head>
 <body>
-    <div class="header">
-        <img src="global visual elements/header_white.svg" class="white_head">
-        <p class="header new_path">Новый путь</p>
-        <button type="button" class="enter_main_page"></button>
+    <header class="header header-with-search">
+        <a class="new_path" href="index.html">Новый путь</a>
+        <search class="excursion-search" aria-label="Поиск экскурсий">
+            <form id="excursion-search-form" class="excursion-search-controls">
+                <input id="excursion-query" type="search" name="q" aria-label="Поиск экскурсий" placeholder="Название экскурсии" maxlength="200" required>
+                <button type="submit">Найти</button>
+            </form>
+        </search>
         <div id="auth_controls">
-            <p class="header enter">войти</p>
-            <img src="global visual elements/body_of_profile.svg" class="header body_of_profile">
-            <img src="global visual elements/head_of_profile.svg" class="header head_of_profile">
-            <button type="button" class="enter_user" onclick="open_user_window()"></button>
+            <button type="button" class="enter_user" aria-label="Вход и регистрация">
+                <span class="profile_icon" aria-hidden="true">
+                    <img src="global visual elements/body_of_profile.svg" class="body_of_profile" alt="">
+                    <img src="global visual elements/head_of_profile.svg" class="head_of_profile" alt="">
+                </span>
+                <span>войти</span>
+            </button>
         </div>
         <div id="account_icon" hidden>
-            <button type="button" class="account_button"></button>
-            <img src="global visual elements/account_background.svg" class="header account_background">
-            <img src="global visual elements/account_body.svg" class="header account_body">
-            <img src="global visual elements/account_head.svg" class="header account_head">
+            <a class="account_button" href="account_page.html" aria-label="Новый путь: &#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;">
+                <img src="global visual elements/account_background.svg" class="account_background" alt="">
+                <img src="global visual elements/account_body.svg" class="account_body" alt="">
+                <img src="global visual elements/account_head.svg" class="account_head" alt="">
+            </a>
         </div>
+    </header>
+    <div class="excursion-search-feedback">
+        <p id="excursion-search-status" role="status"></p>
+        <ul id="excursion-search-results" class="excursion-search-results" hidden></ul>
     </div>
-    <div class="middle">
-        <img src="visual elements for main page/moscow-city.jpg" class="middle main_picture">
-        <p class=" middle tour_of_Moscow">Экскурсии по Москве</p>
-        <p class="middle middle_walk">Прогулки по самым красивым,
-            запоминающимся и атмосферным местам 
-            столицы матушки России</p>
+    <main class="page_content">
+    <div class="middle" data-reveal="fade">
+        <img src="visual elements for main page/moscow-city.jpg" class="main_picture" width="559" height="374" alt="Москва-Сити" fetchpriority="high">
+        <p class="tour_of_Moscow">Экскурсии по Москве</p>
     </div>
-    <div class="tour_of_churches">
-        <p class="tour_of_churches church">Экскурсии по духовным местам</p>
-        <img src="visual elements for main page/pokrovski_church.jpg" class="tour_of_churches pokrovski_img">
-        <p class="tour_of_churches pokrovski_write">покровский монастырь</p>
-        <img src="visual elements for main page/novodevichi_church.jpg" class="tour_of_churches novodevichi_img">
-        <p class="tour_of_churches novodevichi_write">новодевичий монастырь</p>
-        <p class="tour_of_churches and_more_tour_of_churches">и многое другое</p>
+    <p class="middle_walk" data-reveal>Прогулки по самым красивым,
+        запоминающимся и атмосферным местам
+        столицы матушки России</p>
+    <div class="guides-shortcut guides-shortcut-stack">
+        <nav class="guides-nav" aria-label="Навигация по экскурсиям">
+            <a class="guides-button" href="excursions.html">К экскурсиям</a>
+            <a class="guides-button" href="guides.html">Наши гиды</a>
+            <a class="cart-link" href="cart.html">Корзина <span class="cart-count" aria-live="polite" aria-atomic="true"><span class="cart-count-label">Билетов в корзине: </span>(<span data-cart-count>0</span>)</span></a>
+        </nav>
     </div>
-    <div class="animals_world">
-        <p class="animals_world animals">В мире животных</p>
-        <img src="visual elements for main page/monkey_planet.jpg" class="animals_world monkey_planet_img">
-        <p class="animals_world monkey_planet_write">Планета обезьян</p>
-        <img src="visual elements for main page/farm_vdnh.jpg" class="animals_world farm_vdnh_img">
-        <p class="animals_world farm_vdnh_write">городская ферма на ВДНХ</p>
-        <p class="animals_world and_more_animals_world">и многое другое</p>
-    </div>
-    <div class="culture">
-        <p class="culture education">Культурное просвещение</p>
-        <img src="visual elements for main page/patriarshi.jpg" class="culture patriarshi_img">
-        <p class="culture patriarshi_write">Патриаршие пруды</p>
-        <img src="visual elements for main page/evreiski_museum.jpg" class="culture evreiski_museum_img">
-        <p class="culture evreiski_museum_write">Еврейский музей</p>
-        <p class="culture and_more_culture">и многое другое</p>
-    </div>
+        <section class="home-catalog" aria-label="Экскурсии">
+            <p id="catalog-status" role="status"></p>
+            <div id="database-catalog" class="database-catalog" data-mode="home"></div>
+        </section>
+    </main>
+    <dialog class="quick-order" aria-labelledby="quick-order-title">
+        <h2 id="quick-order-title">Быстрая покупка</h2>
+        <p id="quick-order-tour"></p>
+        <form id="quick-order-form" action="/bookings/demo-checkout" method="post" aria-labelledby="quick-order-title" hidden>
+            <label for="quick-order-session">Дата и время (Москва)</label>
+            <select id="quick-order-session" name="session_id" required></select>
+            <label for="quick-order-quantity">Количество билетов</label>
+            <input id="quick-order-quantity" name="seats" type="number" min="1" max="99" step="1" value="1" required>
+            <p>Итого <output id="quick-order-total" for="quick-order-quantity"></output></p>
+            <p>Учебная оплата без списания денег.</p>
+            <button type="submit" class="quick-buy">Оплатить учебный заказ</button>
+        </form>
+        <p id="quick-order-status" role="status"></p>
+        <form method="dialog">
+            <button type="submit" class="quick-order-close">Закрыть</button>
+        </form>
+    </dialog>
     <script src="auth_window.js"></script>
     <script src="api.js"></script>
+    <script type="module" src="excursion_search.js"></script>
     <script src="enter_user.js"></script>
     <script src="registration_user.js"></script>
-    <script src="https://unpkg.com/aos@next/dist/aos.js"></script>
-    <script>
-        document.querySelectorAll('.tour_of_churches, .animals_world, .culture').forEach(element => {
-        element.setAttribute('data-aos', 'fade-up');
-        element.setAttribute('data-aos-once', 'false');
-        element.setAttribute('data-aos-easing','ease-in-out-cubic');
-        element.setAttribute('data-aos-duration', '800');
-        });
-        AOS.init();
-    </script>
+    <script type="module" src="cart.js"></script>
+    <script type="module" src="quick-order.js"></script>
+    <script type="module" src="catalog-page.js"></script>
+    <script src="reveal.js"></script>
 </body>
 </html>
