@@ -46,6 +46,7 @@
             <nav class="guides-nav" aria-label="Навигация по экскурсиям">
                 <a class="guides-button" href="excursions.html" aria-current="page">К экскурсиям</a>
                 <a class="guides-button" href="guides.html">Наши гиды</a>
+                <a class="guides-button" href="reviews.html">Отзывы</a>
                 <div class="cart-nav-entry">
                     <a class="cart-link" href="cart.html">Корзина <span class="cart-count" aria-live="polite" aria-atomic="true"><span class="cart-count-label">Билетов в корзине: </span>(<span data-cart-count>0</span>)</span></a>
                     <span class="cart-notice" role="status"></span>
@@ -54,13 +55,52 @@
         </div>
     <main class="excursion-catalog">
         <h1 data-reveal="fade">Наши экскурсии</h1>
+        <search class="catalog-filters" id="catalog-filters" aria-labelledby="catalog-filters-title" hidden>
+            <h2 id="catalog-filters-title">Фильтры</h2>
+            <form method="get" action="excursions.html">
+                <fieldset>
+                    <legend>Даты сеансов (Москва)</legend>
+                    <div class="catalog-filter-range">
+                        <label for="filter-date-from">С <input id="filter-date-from" name="date_from" type="date"></label>
+                        <label for="filter-date-to">По <input id="filter-date-to" name="date_to" type="date"></label>
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>Цена билета, ₽</legend>
+                    <div class="catalog-filter-range">
+                        <label for="filter-price-min">От <input id="filter-price-min" name="price_min" type="number" min="0" step="0.01" inputmode="decimal"></label>
+                        <label for="filter-price-max">До <input id="filter-price-max" name="price_max" type="number" min="0" step="0.01" inputmode="decimal"></label>
+                    </div>
+                </fieldset>
+                <label for="filter-theme">Тематика
+                    <select id="filter-theme" name="theme_slugs" disabled>
+                        <option value="">Все тематики</option>
+                    </select>
+                </label>
+                <label for="filter-rating">Рейтинг
+                    <select id="filter-rating" name="rating_min">
+                        <option value="">Любой</option>
+                        <option value="3">От 3 из 5</option>
+                        <option value="4">От 4 из 5</option>
+                        <option value="4.5">От 4,5 из 5</option>
+                        <option value="5">Только 5 из 5</option>
+                    </select>
+                </label>
+                <p id="catalog-themes-status" role="status"></p>
+                <div class="catalog-filter-actions">
+                    <button class="quick-buy" type="submit">Применить фильтры</button>
+                    <a href="excursions.html">Сбросить</a>
+                </div>
+            </form>
+        </search>
         <p id="catalog-status" role="status"></p>
+        <p id="favorite-status" role="status"></p>
         <div id="database-catalog" class="database-catalog"></div>
         <button id="catalog-more" type="button" class="quick-buy" hidden>Показать ещё</button>
     </main>
     </div>
     <script src="auth_window.js"></script>
-    <script src="api.js"></script>
+    <script src="registration_api.js"></script>
     <script type="module" src="excursion_search.js"></script>
     <script src="enter_user.js"></script>
     <script src="registration_user.js"></script>

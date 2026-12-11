@@ -33,8 +33,98 @@
 
 .database-catalog { display: grid; min-width: 0; gap: clamp(1.5rem, 4vw, 3rem); }
 .catalog-tour h2 a { color: inherit; text-underline-offset: .15em; }
+.catalog-tour-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: .5rem;
+}
+.favorite-star {
+    display: grid;
+    place-items: center;
+    min-inline-size: 3rem;
+    min-block-size: 3rem;
+    border: 1px solid transparent;
+    border-radius: .6rem;
+    color: #65174d;
+    background: transparent;
+    font: 2rem/1 system-ui, sans-serif;
+    cursor: pointer;
+}
+.favorite-star:focus-visible { border-color: currentColor; }
+.favorite-star[aria-disabled="true"] { opacity: .6; cursor: wait; }
+#favorite-status, .favorite-feedback { margin: 0; }
+#favorite-status:empty, .favorite-feedback:empty, #favorite-tours:empty, #account-favorites[hidden] { display: none; }
+#favorite-tours { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+#favorite-tours li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    border-block-start: 1px solid #e3dce6;
+    padding-block-start: .75rem;
+}
+#favorite-tours a { color: #553773; overflow-wrap: anywhere; }
+.catalog-filters {
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid #e3dce6;
+    border-radius: 1rem;
+    background: white;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+.catalog-filters[hidden],
+#catalog-themes-status:empty { display: none; }
+.catalog-filters h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
+.catalog-filters form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: .75rem 1rem;
+}
+.catalog-filters fieldset { margin: 0; padding: 0; min-inline-size: 0; border: 0; }
+.catalog-filters legend { padding: 0; }
+.catalog-filter-range {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+}
+.catalog-filters label { display: grid; gap: .25rem; }
+.catalog-filters :is(input, select) {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 3rem;
+    padding: .5rem;
+    border: 1px solid #897496;
+    border-radius: .5rem;
+    background: white;
+    color: inherit;
+    font: inherit;
+}
+.catalog-filter-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    align-items: center;
+}
+.catalog-filter-actions button { margin: 0; }
+.catalog-filter-actions a { color: #65174d; }
+#catalog-themes-status { grid-column: 1 / -1; margin: 0; }
+.account-summary {
+    gap: .75rem;
+    justify-items: start;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+.account-summary :is(#account-status, dl) { margin: 0; }
+.account-summary #account-status:empty,
+.account-summary :is(#account-sign-in, #account-sign-out)[hidden] { display: none; }
+.account-summary :is(#account-sign-in, #account-sign-out) { margin: 0; }
+.account-summary dt { font-weight: 600; }
+.account-summary dd { margin: 0 0 .75rem; overflow-wrap: anywhere; }
+.account-summary dd:last-child { margin-block-end: 0; }
 .catalog-meta { margin: 0; text-align: center; }
-.catalog-detail { border-top: 1px solid #e3dce6; padding-top: 1rem; }
+.catalog-details { display: grid; gap: 1rem; }
+.catalog-detail { border-top: 1px solid #e3dce6; padding-top: 1rem; scroll-margin-block-start: 1rem; }
 .catalog-detail h3 { margin-top: 0; }
 #catalog-status:empty, #guides-status:empty, #catalog-more[hidden] { display: none; }
 
@@ -123,6 +213,21 @@
 .catalog-tour .quick-buy {
     font-size: 1.375rem;
     padding: .65rem 1.125rem;
+}
+.catalog-order-status {
+    margin: 0;
+    color: #65174d;
+}
+.catalog-order-status:not(:empty) { margin-block-start: .5rem; }
+.catalog-sign-in {
+    margin-block-start: .5rem;
+    padding: .5rem .85rem;
+    border: 1px solid currentColor;
+    border-radius: .65rem;
+    background: transparent;
+    color: #65174d;
+    font: inherit;
+    cursor: pointer;
 }
 
 .excursion-catalog a:focus-visible {
