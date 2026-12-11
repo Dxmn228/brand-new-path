@@ -241,6 +241,9 @@ html [data-reveal][data-aos]:focus-within {
 .guides-button[hidden] {
     display: none;
 }
+#admin-panel-link {
+    margin-block-start: 0.75rem;
+}
 .guides-button:hover {
     color: #65174d;
 }
