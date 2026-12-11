@@ -126,7 +126,10 @@ tbody th { font-weight: 650; }
     border-radius: .5rem;
 }
 #admin-dialog { width: min(33rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; color: inherit; }
-#admin-dialog::backdrop { background: #21152caa; }
+#admin-dialog:modal { overscroll-behavior: contain; }
+#admin-dialog::backdrop { background: #21152caa; overflow: hidden; overscroll-behavior: contain; }
+#dialog-submit.danger { background: #a12643; color: white; }
+#dialog-submit.danger:hover { background: #831e36; }
 .dialog-actions { justify-content: flex-end; }
 .coordinate-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
 

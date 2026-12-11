@@ -16,6 +16,7 @@
         <a class="admin-brand" href="index.html">Новый путь</a>
         <nav id="admin-nav" aria-label="Разделы панели" hidden>
             <a href="#users" aria-current="page">Пользователи</a>
+            <a href="#organizations">Организации</a>
             <a href="#reviews">Отзывы</a>
             <a href="#bookings">Бронирования</a>
             <a href="#content">Контент</a>
@@ -42,7 +43,7 @@
         <div id="admin-workspace" hidden>
             <section id="records" class="admin-panel" aria-labelledby="records-title">
                 <div class="panel-heading">
-                    <h2 id="records-title"></h2>
+                    <h2 id="records-title" tabindex="-1"></h2>
                     <span id="records-total" class="records-total" hidden></span>
                 </div>
                 <form id="record-filters" class="admin-filters" aria-label="Фильтры списка">
@@ -50,7 +51,7 @@
                     <button class="admin-button" type="submit">Применить</button>
                 </form>
                 <div id="results-region" role="region" aria-labelledby="records-title" tabindex="0" class="table-region" hidden>
-                    <table>
+                    <table aria-labelledby="records-title">
                         <thead><tr id="record-head"></tr></thead>
                         <tbody id="record-rows"></tbody>
                     </table>
@@ -70,7 +71,7 @@
                     <p class="admin-status" id="admin-excursions-status" role="status">Загружаем экскурсии…</p>
                     <div id="admin-excursions-region" class="table-region" role="region" aria-labelledby="excursions-title" tabindex="0" hidden>
                         <table>
-                            <thead><tr><th scope="col">Название</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+                            <thead><tr><th scope="col">Название</th><th scope="col">Организация</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
                             <tbody id="admin-excursions-rows"></tbody>
                         </table>
                     </div>
@@ -148,12 +149,12 @@
     </main>
 
     <dialog id="admin-dialog" aria-labelledby="dialog-title">
-        <form id="dialog-form" class="admin-form" aria-labelledby="dialog-title">
+        <form id="dialog-form" class="admin-form" method="dialog" aria-labelledby="dialog-title">
             <h2 id="dialog-title"></h2>
             <div id="dialog-fields" class="admin-form"></div>
             <p id="dialog-status" class="admin-status" role="status"></p>
             <div class="dialog-actions">
-                <button class="admin-button secondary" id="close-dialog" type="button">Отмена</button>
+                <button class="admin-button secondary" id="close-dialog" type="button" autofocus>Отмена</button>
                 <button class="admin-button" id="dialog-submit" type="submit">Сохранить</button>
             </div>
         </form>
