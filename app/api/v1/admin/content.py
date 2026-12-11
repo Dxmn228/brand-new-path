@@ -1,4 +1,9 @@
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,9 +13,8 @@ from app.models.place import Place
 from app.models.excursion import Excursion, ExcursionPhoto
 from app.models.guide import Guide
 from app.models.user import User
+from app.schemas.excursion import ExcursionPhotoRead
 from app.schemas.place import PlaceCreate, PlaceUpdate, PlaceRead
-from pydantic import BaseModel
-from decimal import Decimal
 
 router = APIRouter(prefix="/admin/content", tags=["Admin: Content"])
 
@@ -51,16 +55,63 @@ async def delete_place(
     await db.commit()
 
 
+ExcursionStatus = Literal["draft", "published", "unpublished"]
+
+
 class AdminExcursionUpdate(BaseModel):
-    price: Decimal | None = None
-    guide_id: int | None = None
-    status: str | None = None  
-    cover_url: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=10000)
+    program: str | None = Field(default=None, max_length=10000)
+    duration_minutes: int | None = Field(default=None, gt=0, le=2147483647)
+    meeting_point_address: str | None = Field(default=None, min_length=1)
+    meeting_point_note: str | None = None
+    price: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    guide_id: int | None = Field(default=None, gt=0)
+    status: ExcursionStatus | None = None
+    cover_photo_id: int | None = Field(default=None, gt=0)
+    cover_url: str | None = Field(default=None, min_length=1, max_length=2000)
+
+    @model_validator(mode="after")
+    def validate_changes(self) -> "AdminExcursionUpdate":
+        for field in ("title", "meeting_point_address"):
+            if field in self.model_fields_set and not (getattr(self, field) or "").strip():
+                raise ValueError("Название и адрес встречи должны содержать текст.")
+        if self.cover_photo_id is not None and self.cover_url is not None:
+            raise ValueError("Укажите обложку одним способом.")
+        return self
+
 
 class AdminExcursionOption(BaseModel):
     id: int
     title: str
     max_participants: int
+    status: ExcursionStatus
+
+
+class AdminExcursionDetails(BaseModel):
+    id: int
+    title: str
+    description: str | None
+    program: str | None
+    duration_minutes: int
+    meeting_point_address: str
+    meeting_point_note: str | None
+    price: Decimal
+    guide_id: int
+    status: ExcursionStatus
+    photos: list[ExcursionPhotoRead]
+    model_config = {"from_attributes": True}
+
+
+class AdminExcursionGuide(BaseModel):
+    id: int
+    full_name: str
+    is_published: bool
+
+
+class AdminExcursionEditor(BaseModel):
+    excursion: AdminExcursionDetails
+    guides: list[AdminExcursionGuide]
 
 
 @router.get("/excursions", response_model=list[AdminExcursionOption])
@@ -68,9 +119,27 @@ async def list_excursion_options(
     _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ):
     rows = await db.execute(
-        select(Excursion.id, Excursion.title, Excursion.max_participants).order_by(Excursion.title, Excursion.id)
+        select(Excursion.id, Excursion.title, Excursion.max_participants, Excursion.status)
+        .order_by(Excursion.title, Excursion.id)
     )
     return rows.mappings().all()
+
+
+@router.get("/excursions/{excursion_id}", response_model=AdminExcursionEditor)
+async def read_excursion_editor(
+    excursion_id: int,
+    _admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    excursion = await db.get(Excursion, excursion_id)
+    if excursion is None:
+        raise HTTPException(404, "Экскурсия не найдена")
+    guides = await db.execute(
+        select(Guide.id, Guide.full_name, Guide.is_published)
+        .where(Guide.organization_id == excursion.organization_id)
+        .order_by(Guide.full_name, Guide.id)
+    )
+    return {"excursion": excursion, "guides": guides.mappings().all()}
 
 
 @router.patch("/excursions/{excursion_id}")
@@ -78,20 +147,43 @@ async def admin_update_excursion(
     excursion_id: int, data: AdminExcursionUpdate,
     _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ):
-    excursion = await db.get(Excursion, excursion_id)
-    if not excursion: raise HTTPException(404, "Экскурсия не найдена")
-    
-    if data.price is not None: excursion.price = data.price
-    if data.guide_id is not None: excursion.guide_id = data.guide_id
-    if data.status is not None: excursion.status = data.status
-    
-    if data.cover_url is not None:
-        cover = next((photo for photo in excursion.photos if photo.is_cover), None)
+    excursion = await db.get(Excursion, excursion_id, with_for_update={"key_share": True})
+    if excursion is None:
+        raise HTTPException(404, "Экскурсия не найдена")
+
+    changes = data.model_dump(exclude_unset=True, exclude={"cover_url", "cover_photo_id"})
+    for field in ("price", "guide_id", "status", "duration_minutes"):
+        if changes.get(field) is None:
+            changes.pop(field, None)
+
+    if data.guide_id is not None and data.guide_id != excursion.guide_id:
+        guide_id = await db.scalar(select(Guide.id).where(
+            Guide.id == data.guide_id, Guide.organization_id == excursion.organization_id,
+        ))
+        if guide_id is None:
+            raise HTTPException(422, "Выберите гида из организации этой экскурсии.")
+
+    if changes.get("status") == "published" and excursion.published_at is None:
+        excursion.published_at = datetime.now(timezone.utc)
+    for field, value in changes.items():
+        setattr(excursion, field, value.strip() if field in {"title", "meeting_point_address"} else value)
+
+    cover = next((photo for photo in excursion.photos if photo.is_cover), None)
+    if data.cover_photo_id is not None:
+        photo = next((photo for photo in excursion.photos if photo.id == data.cover_photo_id), None)
+        if photo is None:
+            raise HTTPException(422, "Выберите фотографию этой экскурсии.")
+        if cover is not photo:
+            if cover is not None:
+                cover.is_cover = False
+                await db.flush()
+            photo.is_cover = True
+    elif data.cover_url is not None:
         if cover is None:
             db.add(ExcursionPhoto(excursion_id=excursion.id, url=data.cover_url, is_cover=True))
         else:
             cover.url = data.cover_url
-        
+
     await db.commit()
     return {"status": "ok"}
 

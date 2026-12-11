@@ -8,11 +8,13 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.services.session_lifecycle import session_lifespan
 
 app = FastAPI(
     title="brand-new-path API",
     description="API для бронирования экскурсий",
     version="0.2.0",
+    lifespan=session_lifespan,
 )
 
 app.add_middleware(
@@ -29,6 +31,15 @@ app.include_router(api_router)
 async def health_check():
     return {"status": "ok"}
 
+
+class SiteFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if Path(path).suffix.lower() in {"", ".html", ".js", ".css"}:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 frontend_dir = Path(__file__).resolve().parents[1] / "frontend"
 if frontend_dir.is_dir():
     @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
@@ -40,4 +51,4 @@ if frontend_dir.is_dir():
         query = urlencode({"slug": slug})
         return RedirectResponse(f"../place.html?{query}")
 
-    app.mount("/site", StaticFiles(directory=frontend_dir, html=True), name="frontend")
+    app.mount("/site", SiteFiles(directory=frontend_dir, html=True), name="frontend")
