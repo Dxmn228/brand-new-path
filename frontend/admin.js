@@ -1,7 +1,7 @@
 import { adminRequest } from './admin-api.js';
 import { loadPlaces } from './admin-content.js';
-import { loadSessionEditor } from './admin-sessions.js';
-import { actionButton, appendRow, detailCell, openDialog, setStatus } from './admin-ui.js';
+import { loadExcursions } from './admin-excursions.js';
+import { actionButton, actionGroup, appendRow, detailCell, openDialog, setStatus } from './admin-ui.js';
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
 const priceFormat = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB' });
@@ -16,16 +16,37 @@ const sections = {
     users: {
         title: 'Пользователи',
         columns: ['Пользователь', 'Статус', 'Регистрация', 'Действия'],
-        filters: [{ name: 'q', label: 'Имя или email', type: 'search' }],
+        filters: [{ name: 'q', label: 'Имя или email', type: 'search', maxLength: 254 }],
         row(user) {
             const state = user.deleted_at ? 'Удалён' : user.is_active ? 'Активен' : 'Заблокирован';
-            const action = user.deleted_at || user.id === account.id ? '—'
-                : actionButton(user.is_active ? 'Заблокировать' : 'Разблокировать', () => changeUserStatus(user), user.is_active);
+            const actions = [];
+            if (!user.deleted_at && user.id !== account.id) {
+                actions.push(actionButton(user.is_active ? 'Заблокировать' : 'Разблокировать', () => changeUserStatus(user), user.is_active));
+            }
+            if (!user.is_admin) {
+                const remove = actionButton('Удалить', () => confirmUserDeletion(user), true);
+                remove.setAttribute('aria-label', 'Удалить пользователя ' + user.full_name);
+                actions.push(remove);
+            }
             return [
                 detailCell(user.full_name, user.email),
                 detailCell('', state + (user.is_admin ? ' · Администратор' : ''), 'status-label'),
                 formatDate(user.created_at),
-                action,
+                actions.length ? actionGroup(...actions) : '—',
+            ];
+        },
+    },
+    organizations: {
+        title: 'Организации',
+        columns: ['Организация', 'Телефон', 'Статус', 'Регистрация'],
+        filters: [{ name: 'q', label: 'Название или email', type: 'search', maxLength: 254 }],
+        row(organization) {
+            const state = organization.deleted_at ? 'Удалена' : organization.is_active ? 'Активна' : 'Заблокирована';
+            return [
+                detailCell(organization.name, organization.email),
+                organization.phone,
+                detailCell('', state, 'status-label'),
+                formatDate(organization.created_at),
             ];
         },
     },
@@ -94,7 +115,7 @@ function formatDate(value) {
     return value ? dateFormat.format(new Date(value)) : '';
 }
 
-function createFilter({ name, label, type, options }) {
+function createFilter({ name, label, type, options, maxLength }) {
     const wrapper = document.createElement('label');
     let field;
     if (options) {
@@ -105,6 +126,7 @@ function createFilter({ name, label, type, options }) {
         field = document.createElement('input');
         field.type = type;
         if (type === 'number') field.min = '1';
+        if (maxLength) field.maxLength = maxLength;
     }
     field.name = name;
     wrapper.append(label, field);
@@ -164,6 +186,29 @@ function changeUserStatus(user) {
     });
 }
 
+function confirmUserDeletion(user) {
+    const identity = document.createElement('p');
+    identity.textContent = user.full_name + ' · ' + user.email;
+    const consequence = document.createElement('p');
+    consequence.textContent = 'Аккаунт будет удалён из базы без возможности восстановления.';
+    const content = document.createDocumentFragment();
+    content.append(identity, consequence);
+    openDialog({
+        title: 'Удалить пользователя?',
+        label: 'Удалить из базы',
+        content,
+        danger: true,
+        async action() {
+            await adminRequest('users/' + user.id, { method: 'DELETE' });
+        },
+        async onSuccess() {
+            if (section !== 'users') return;
+            recordsTitle.focus();
+            await loadRecords('Пользователь удалён из базы.');
+        },
+    });
+}
+
 function moderateReview(review) {
     openDialog({
         title: review.is_hidden ? 'Восстановить отзыв?' : 'Скрыть отзыв?',
@@ -200,7 +245,7 @@ function showSection() {
     content.hidden = !!config;
     if (!config) {
         loadPlaces();
-        loadSessionEditor();
+        loadExcursions();
         return;
     }
 
