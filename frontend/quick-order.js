@@ -1,5 +1,5 @@
 import { ticketTotal, formatPrice } from './catalog-data.js';
-import { clearDemoOrder, getOrderSessions, setSessionOptions, submitDemoOrder } from './demo-order.js';
+import { clearDemoOrder, getEligibleOrderSessions, setSessionOptions, submitDemoOrder } from './demo-order.js';
 
 const quickOrder = document.querySelector('.quick-order');
 if (quickOrder) {
@@ -27,19 +27,16 @@ if (quickOrder) {
         selectedTour = event.detail;
         quickOrder.querySelector('#quick-order-tour').textContent = selectedTour.title;
         quantity.value = '1';
-        status.textContent = 'Загружаем сеансы…';
+        status.textContent = 'Проверяем возможность заказа…';
         form.hidden = true;
         session.replaceChildren();
         updateQuickOrderTotal();
         quickOrder.showModal();
         try {
-            const available = await getOrderSessions(selectedTour.id);
+            const available = await getEligibleOrderSessions(selectedTour.id);
             if (!quickOrder.open || request !== opening) return;
             sessions = available;
-            if (!sessions.length) {
-                status.textContent = 'У этой экскурсии пока нет доступных сеансов.';
-                return;
-            }
+            submit.disabled = false;
             setSessionOptions(session, sessions, 1);
             status.textContent = '';
             form.hidden = false;
@@ -50,12 +47,16 @@ if (quickOrder) {
     });
     quantity.addEventListener('input', () => {
         updateQuickOrderTotal();
-        if (quantity.validity.valid) setSessionOptions(session, sessions, quantity.valueAsNumber);
+        if (quantity.validity.valid) {
+            const available = setSessionOptions(session, sessions, quantity.valueAsNumber);
+            submit.disabled = !available;
+            status.textContent = available ? '' : 'Нет сеансов с таким количеством свободных мест. Уменьшите число билетов.';
+        }
     });
     quickOrder.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
     form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (saving) return;
+        if (saving || submit.disabled) return;
         saving = true;
         submit.disabled = close.disabled = session.disabled = quantity.disabled = true;
         status.textContent = 'Сохраняем учебный заказ…';
