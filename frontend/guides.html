@@ -49,6 +49,7 @@
             <nav class="guides-nav" aria-label="Навигация по экскурсиям">
                 <a class="guides-button" href="excursions.html">К экскурсиям</a>
                 <a class="guides-button" href="guides.html" aria-current="page">Наши гиды</a>
+                <a class="guides-button" href="reviews.html">Отзывы</a>
                 <a class="cart-link" href="cart.html">Корзина <span class="cart-count" aria-live="polite" aria-atomic="true"><span class="cart-count-label">Билетов в корзине: </span>(<span data-cart-count>0</span>)</span></a>
             </nav>
         </div>
@@ -65,7 +66,13 @@
         <div class="log_in">
             <p class="log_in_enter">Вход</p>
             <p class="log_in_text">Войдите в профиль с помощью email или телефона (на выбор) и пароля</p>
-            <form id ="login-form">
+            <form id="login-form" method="post">
+            <label for="login-account-role">Тип аккаунта</label>
+            <select id="login-account-role" name="account_role">
+                <option value="">Определить автоматически</option>
+                <option value="user">Личный аккаунт</option>
+                <option value="organization">Организация</option>
+            </select>
             <input
                 type="text"
                 name="identifier"
@@ -85,6 +92,7 @@
             <button type="submit" class="log_in_submit">Войти</button>
             <p id="login-message" role="status"></p>
             </form>
+            <a href="account_page.html#organization-registration">Зарегистрировать организацию</a>
         </div>
         <div class="registration">
             <p class="registration_task">Регистрация</p>
@@ -145,7 +153,7 @@
         </div>
         </div>
     </div>
-    <script src="api.js"></script>
+    <script src="registration_api.js"></script>
     <script type="module" src="excursion_search.js"></script>
     <script src="enter_user.js"></script>
     <script src="registration_user.js"></script>
