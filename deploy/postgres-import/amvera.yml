@@ -1,0 +1,14 @@
+meta:
+  environment: docker
+  toolchain:
+    name: docker
+
+build:
+  skip: true
+
+run:
+  image: postgres:18-alpine
+  command: /bin/sh
+  args: /data/import-postgres.sh
+  persistenceMount: /data
+  containerPort: 8000
