@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Alice&amp;family=Dela+Gothic+One&amp;family=Inter:wght@600&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="header.css">
+    <link rel="stylesheet" href="enter_user.css">
+    <link rel="stylesheet" href="registration_user.css">
+    <link rel="stylesheet" href="places.css">
+    <title>Место экскурсии — Новый путь</title>
+</head>
+<body>
+    <header class="header header-with-search">
+        <a class="new_path" href="index.html">Новый путь</a>
+        <search class="excursion-search" aria-label="Поиск экскурсий">
+            <form id="excursion-search-form" class="excursion-search-controls">
+                <input id="excursion-query" type="search" name="q" aria-label="Поиск экскурсий" placeholder="Название экскурсии" maxlength="200" required>
+                <button type="submit">Найти</button>
+            </form>
+        </search>
+        <div id="auth_controls">
+            <button type="button" class="enter_user" aria-label="Вход и регистрация">
+                <span class="profile_icon" aria-hidden="true">
+                    <img src="global visual elements/body_of_profile.svg" class="body_of_profile" alt="">
+                    <img src="global visual elements/head_of_profile.svg" class="head_of_profile" alt="">
+                </span>
+                <span>войти</span>
+            </button>
+        </div>
+        <div id="account_icon" hidden>
+            <a class="account_button" href="account_page.html" aria-label="Новый путь: &#1055;&#1088;&#1086;&#1092;&#1080;&#1083;&#1100;">
+                <img src="global visual elements/account_background.svg" class="account_background" alt="">
+                <img src="global visual elements/account_body.svg" class="account_body" alt="">
+                <img src="global visual elements/account_head.svg" class="account_head" alt="">
+            </a>
+        </div>
+    </header>
+    <div class="excursion-search-feedback">
+        <p id="excursion-search-status" role="status"></p>
+        <ul id="excursion-search-results" class="excursion-search-results" hidden></ul>
+    </div>
+    <div class="place-layout">
+        <div class="guides-shortcut guides-shortcut-aligned guides-shortcut-stack">
+            <nav class="guides-nav" aria-label="Навигация по экскурсиям">
+                <a class="guides-button" href="excursions.html">К экскурсиям</a>
+                <a class="guides-button" href="guides.html">Наши гиды</a>
+                <a class="cart-link" href="cart.html">Корзина <span class="cart-count" aria-live="polite" aria-atomic="true"><span class="cart-count-label">Билетов в корзине: </span>(<span data-cart-count>0</span>)</span></a>
+            </nav>
+        </div>
+        <main class="place-panel">
+            <p id="place-status" role="status"></p>
+            <div id="place-content" hidden>
+                <div class="place-intro">
+                    <img class="place-photo" alt="" width="480" height="320" hidden>
+                    <div class="place-copy"><h1></h1><p></p></div>
+                </div>
+                <p class="place-tour" hidden>Входит в экскурсию <a></a></p>
+                <section class="place-location" aria-labelledby="map-title">
+                    <h2 id="map-title">На карте</h2>
+                    <p></p>
+                    <iframe class="place-map" title="Карта места" loading="lazy" width="640" height="360"></iframe>
+                    <a>Открыть в OpenStreetMap</a>
+                </section>
+            </div>
+        </main>
+    </div>
+    <script src="auth_window.js"></script>
+    <script src="api.js"></script>
+    <script type="module" src="excursion_search.js"></script>
+    <script src="enter_user.js"></script>
+    <script src="registration_user.js"></script>
+    <script type="module" src="cart.js"></script>
+    <script type="module" src="place-page.js"></script>
+    <script src="reveal.js"></script>
+</body>
+</html>
