@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Панель администратора · Новый путь</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+    <link rel="stylesheet" href="admin.css">
+    <script defer src="api.js"></script>
+    <script type="module" src="admin.js"></script>
+</head>
+<body>
+    <aside class="admin-sidebar">
+        <a class="admin-brand" href="index.html">Новый путь</a>
+        <nav id="admin-nav" aria-label="Разделы панели" hidden>
+            <a href="#users" aria-current="page">Пользователи</a>
+            <a href="#reviews">Отзывы</a>
+            <a href="#bookings">Бронирования</a>
+            <a href="#content">Контент</a>
+        </nav>
+        <a class="sidebar-return" href="index.html">← На сайт</a>
+    </aside>
+    <main class="admin-main">
+        <header class="admin-header">
+            <h1>Панель администратора</h1>
+            <a class="admin-button secondary" href="account_page.html">Личный кабинет</a>
+        </header>
+
+        <section id="admin-access" class="admin-panel" aria-labelledby="access-title">
+            <h2 id="access-title">Вход в панель</h2>
+            <p id="access-status" class="admin-status" role="status">Проверяем права доступа…</p>
+            <form id="admin-login" class="admin-form login-form" aria-labelledby="access-title" hidden>
+                <label>Email или телефон <input name="identifier" autocomplete="username" required></label>
+                <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+                <button class="admin-button" type="submit">Войти</button>
+            </form>
+            <noscript>Для работы панели включите JavaScript.</noscript>
+        </section>
+
+        <div id="admin-workspace" hidden>
+            <section id="records" class="admin-panel" aria-labelledby="records-title">
+                <div class="panel-heading">
+                    <h2 id="records-title"></h2>
+                    <span id="records-total" class="records-total" hidden></span>
+                </div>
+                <form id="record-filters" class="admin-filters" aria-label="Фильтры списка">
+                    <div id="filter-fields"></div>
+                    <button class="admin-button" type="submit">Применить</button>
+                </form>
+                <div id="results-region" role="region" aria-labelledby="records-title" tabindex="0" class="table-region" hidden>
+                    <table>
+                        <thead><tr id="record-head"></tr></thead>
+                        <tbody id="record-rows"></tbody>
+                    </table>
+                </div>
+                <p id="records-status" class="admin-status" role="status"></p>
+                <nav id="record-pagination" class="pagination" aria-label="Страницы списка" hidden>
+                    <button class="admin-button secondary" id="previous-page" type="button">Назад</button>
+                    <span id="page-number"></span>
+                    <button class="admin-button secondary" id="next-page" type="button">Далее</button>
+                </nav>
+            </section>
+
+            <section id="content" class="admin-content" aria-labelledby="content-title" hidden>
+                <div class="admin-panel">
+                    <div class="panel-heading">
+                        <div><h2 id="content-title">Контент</h2><p>Места в каталоге, экскурсии, сеансы и профили гидов.</p></div>
+                        <button class="admin-button" id="add-place" type="button">Добавить место</button>
+                    </div>
+                    <div id="places-region" role="region" aria-label="Список мест" tabindex="0" class="table-region" hidden>
+                        <table>
+                            <thead><tr><th scope="col">Место</th><th scope="col">Адрес</th><th scope="col">Slug</th><th scope="col">Действия</th></tr></thead>
+                            <tbody id="place-rows"></tbody>
+                        </table>
+                    </div>
+                    <p class="admin-status" id="places-status" role="status"></p>
+                </div>
+                <section class="admin-panel" aria-labelledby="sessions-title">
+                    <div class="panel-heading">
+                        <h3 id="sessions-title">Сеансы экскурсий</h3>
+                        <button class="admin-button" id="add-session" type="button" disabled>Добавить сеанс</button>
+                    </div>
+                    <div class="admin-form">
+                        <label>Экскурсия <select id="session-excursion" name="excursion_id" disabled></select></label>
+                    </div>
+                    <div id="sessions-region" class="table-region" role="region" aria-label="Сеансы экскурсий" tabindex="0" hidden>
+                        <table>
+                            <thead><tr><th scope="col">Дата и время (Москва)</th><th scope="col">Места</th><th scope="col">Статус</th><th scope="col">Действия</th></tr></thead>
+                            <tbody id="session-rows"></tbody>
+                        </table>
+                    </div>
+                    <p class="admin-status" id="sessions-status" role="status"></p>
+                </section>
+                <template id="session-fields">
+                    <label>Дата и время начала (Москва) <input type="datetime-local" step="1" name="starts_at" required></label>
+                    <label>Всего мест <input type="number" min="1" step="1" name="seats_total" required></label>
+                </template>
+                <div class="content-editors">
+                    <section class="admin-panel" aria-labelledby="edit-excursion-title">
+                        <h3 id="edit-excursion-title">Редактирование экскурсии</h3>
+                        <form class="admin-form" data-content-form="excursions" aria-labelledby="edit-excursion-title">
+                            <label>ID экскурсии <input type="number" min="1" step="1" name="id" required></label>
+                            <label>Цена, ₽ <input type="number" min="0" step="0.01" name="price"></label>
+                            <label>ID гида <input type="number" min="1" step="1" name="guide_id"></label>
+                            <label>Статус <select name="status"><option value="">Не менять</option><option value="draft">Черновик</option><option value="published">Опубликована</option><option value="unpublished">Снята с публикации</option></select></label>
+                            <label>Адрес обложки <input name="cover_url"></label>
+                            <button class="admin-button" type="submit">Сохранить экскурсию</button>
+                            <p class="admin-status" role="status"></p>
+                        </form>
+                    </section>
+                    <section class="admin-panel" aria-labelledby="edit-guide-title">
+                        <h3 id="edit-guide-title">Редактирование гида</h3>
+                        <form class="admin-form" data-content-form="guides" aria-labelledby="edit-guide-title">
+                            <label>ID гида <input type="number" min="1" step="1" name="id" required></label>
+                            <label>Имя <input name="full_name" maxlength="120"></label>
+                            <label>Биография <textarea name="bio" rows="3"></textarea></label>
+                            <label>Публикация <select name="is_published"><option value="">Не менять</option><option value="true">Опубликован</option><option value="false">Скрыт</option></select></label>
+                            <button class="admin-button" type="submit">Сохранить гида</button>
+                            <p class="admin-status" role="status"></p>
+                        </form>
+                    </section>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <dialog id="admin-dialog" aria-labelledby="dialog-title">
+        <form id="dialog-form" class="admin-form" aria-labelledby="dialog-title">
+            <h2 id="dialog-title"></h2>
+            <div id="dialog-fields" class="admin-form"></div>
+            <p id="dialog-status" class="admin-status" role="status"></p>
+            <div class="dialog-actions">
+                <button class="admin-button secondary" id="close-dialog" type="button">Отмена</button>
+                <button class="admin-button" id="dialog-submit" type="submit">Сохранить</button>
+            </div>
+        </form>
+    </dialog>
+
+    <template id="place-fields">
+        <label>Название <input name="title" maxlength="200" required></label>
+        <label>Имя в адресе <input name="slug" maxlength="100" required></label>
+        <label>Описание <textarea name="description" rows="3" required></textarea></label>
+        <label>Адрес места <input name="address" required></label>
+        <div class="coordinate-fields">
+            <label>Широта <input type="number" name="latitude" min="-90" max="90" step="any" required></label>
+            <label>Долгота <input type="number" name="longitude" min="-180" max="180" step="any" required></label>
+        </div>
+        <label>Адрес фотографии <input name="photo_url" required></label>
+        <label>ID связанной экскурсии <input type="number" name="excursion_id" min="1" step="1"></label>
+    </template>
+    <template id="reason-field">
+        <label>Причина скрытия <textarea name="reason" minlength="3" maxlength="500" rows="3" required></textarea></label>
+    </template>
+</body>
+</html>
