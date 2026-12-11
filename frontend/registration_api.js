@@ -1,6 +1,3 @@
-const API_URL = "http://localhost:8000"; // адрес backend'а
-// открываем frontend и backend на одном устройстве
-
 // Вход пользователя или организации
 async function loginUser(emailOrPhone, password) {
     const formData = new URLSearchParams();
@@ -10,7 +7,7 @@ async function loginUser(emailOrPhone, password) {
     formData.set("username", emailOrPhone);
     formData.set("password", password);
 
-    const response = await fetch(`${API_URL}/auth/login`, {
+    const response = await fetch(`/auth/login`, {
         method: "POST",
         headers: {
             "Content-Type": "application/x-www-form-urlencoded"
@@ -37,7 +34,7 @@ async function loginUser(emailOrPhone, password) {
 
 // Регистрация пользователя. Названия полей соответствуют UserRegister.
 async function registerUser(userData) {
-    const response = await fetch(`${API_URL}/auth/register/user`, {
+    const response = await fetch(`/auth/register/user`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json"
@@ -60,7 +57,7 @@ async function registerUser(userData) {
 
 // Backend проверяет подпись и срок действия токена, затем ищет аккаунт в БД.
 async function getCurrentAccount(token) {
-    const response = await fetch(`${API_URL}/auth/me`, {
+    const response = await fetch(`/auth/me`, {
         headers: { "Authorization": `Bearer ${token}` },
         cache: "no-store"
     });
@@ -76,7 +73,7 @@ async function getCurrentAccount(token) {
 
 // Проверка доступности backend
 async function checkBackend() {
-    const response = await fetch(`${API_URL}/health`);
+    const response = await fetch(`/health`);
 
     if (!response.ok) {
         throw new Error("Backend недоступен");
