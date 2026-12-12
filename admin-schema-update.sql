@@ -30,15 +30,22 @@ GRANT SELECT ON public.bookings, public.excursion_sessions, public.reviews
     TO brand_new_path_user;
 
 -- Writes used by the existing admin API.
-GRANT UPDATE (is_active, updated_at) ON public.users TO brand_new_path_user;
-GRANT UPDATE (is_hidden, hidden_reason, hidden_at, updated_at)
+GRANT UPDATE (is_active, is_admin, updated_at) ON public.users TO brand_new_path_user;
+GRANT DELETE ON public.users TO brand_new_path_user;
+GRANT INSERT ON public.reviews TO brand_new_path_user;
+GRANT SELECT, INSERT, DELETE ON public.favorites TO brand_new_path_user;
+GRANT SELECT, INSERT ON public.organizations, public.sessions, public.guides,
+    public.excursions, public.excursion_themes TO brand_new_path_user;
+GRANT SELECT ON public.themes TO brand_new_path_user;
+GRANT UPDATE (rating, comment, is_hidden, hidden_reason, hidden_at, updated_at)
     ON public.reviews TO brand_new_path_user;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.places TO brand_new_path_user;
-GRANT UPDATE (price, guide_id, status, updated_at)
+GRANT UPDATE (title, description, program, duration_minutes, meeting_point_address, meeting_point_note,
+              price, guide_id, status, published_at, updated_at, rating_avg, reviews_count)
     ON public.excursions TO brand_new_path_user;
-GRANT UPDATE (full_name, bio, is_published, updated_at)
+GRANT UPDATE (full_name, bio, is_published, updated_at, rating_avg, reviews_count)
     ON public.guides TO brand_new_path_user;
-GRANT INSERT (excursion_id, url, is_cover), UPDATE (url)
+GRANT INSERT (excursion_id, url, is_cover), UPDATE (url, is_cover)
     ON public.excursion_photos TO brand_new_path_user;
 
 DO $$
@@ -46,7 +53,10 @@ DECLARE
     table_name text;
     sequence_name regclass;
 BEGIN
-    FOREACH table_name IN ARRAY ARRAY['public.places', 'public.excursion_photos']
+    FOREACH table_name IN ARRAY ARRAY[
+        'public.places', 'public.excursion_photos', 'public.reviews',
+        'public.organizations', 'public.sessions', 'public.guides', 'public.excursions'
+    ]
     LOOP
         sequence_name := pg_get_serial_sequence(table_name, 'id');
         IF sequence_name IS NOT NULL THEN
