@@ -45,6 +45,7 @@
                 <div class="panel-heading">
                     <h2 id="records-title" tabindex="-1"></h2>
                     <span id="records-total" class="records-total" hidden></span>
+                    <button class="admin-button" id="create-admin" type="button" hidden>Создать администратора</button>
                 </div>
                 <form id="record-filters" class="admin-filters" aria-label="Фильтры списка">
                     <div id="filter-fields"></div>
@@ -147,6 +148,22 @@
             </section>
         </div>
     </main>
+
+    <template id="admin-fields">
+        <label>Имя и фамилия <input name="full_name" autocomplete="name" maxlength="120" required></label>
+        <label>Email <input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+        <label>Телефон в формате +79001234567
+            <input type="tel" name="phone" autocomplete="tel" pattern="[+]7[0-9]{10}" required>
+        </label>
+        <label>Пароль
+            <input type="password" name="password" autocomplete="new-password" minlength="8" aria-describedby="admin-password-hint" required>
+        </label>
+        <small id="admin-password-hint">Минимум 8 символов, включая букву и цифру.</small>
+        <label>Повторите пароль
+            <input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required>
+        </label>
+        <button type="button" class="admin-button secondary" aria-pressed="false">Показать пароли</button>
+    </template>
 
     <dialog id="admin-dialog" aria-labelledby="dialog-title">
         <form id="dialog-form" class="admin-form" method="dialog" aria-labelledby="dialog-title">

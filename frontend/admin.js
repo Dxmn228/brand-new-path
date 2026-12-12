@@ -20,6 +20,9 @@ const sections = {
         row(user) {
             const state = user.deleted_at ? 'Удалён' : user.is_active ? 'Активен' : 'Заблокирован';
             const actions = [];
+            if (user.is_active && !user.deleted_at && !user.is_admin) {
+                actions.push(actionButton('Назначить администратором', () => confirmPromotion(user)));
+            }
             if (!user.deleted_at && user.id !== account.id) {
                 actions.push(actionButton(user.is_active ? 'Заблокировать' : 'Разблокировать', () => changeUserStatus(user), user.is_active));
             }
@@ -93,6 +96,7 @@ const login = document.querySelector('#admin-login');
 const workspace = document.querySelector('#admin-workspace');
 const records = document.querySelector('#records');
 const recordsTitle = document.querySelector('#records-title');
+const createAdmin = document.querySelector('#create-admin');
 const totals = document.querySelector('#records-total');
 const filterForm = document.querySelector('#record-filters');
 const filterFields = document.querySelector('#filter-fields');
@@ -173,6 +177,51 @@ async function loadRecords(message = '') {
     }
 }
 
+createAdmin.addEventListener('click', () => {
+    const fields = document.querySelector('#admin-fields').content.cloneNode(true);
+    const toggle = fields.querySelector('button');
+    const passwords = fields.querySelectorAll('input[type="password"]');
+    toggle.addEventListener('click', () => {
+        const show = toggle.getAttribute('aria-pressed') === 'false';
+        toggle.setAttribute('aria-pressed', String(show));
+        for (const input of passwords) input.type = show ? 'text' : 'password';
+    });
+    openDialog({
+        title: 'Новый администратор',
+        label: 'Создать администратора',
+        content: fields,
+        async action(data) {
+            if (data.get('password') !== data.get('password_confirm')) {
+                throw new Error('Пароли не совпадают.');
+            }
+            await adminRequest('users/administrators', { method: 'POST', body: Object.fromEntries(data) });
+        },
+        async onSuccess() {
+            if (section !== 'users') return;
+            filterForm.reset();
+            filters = new URLSearchParams();
+            page = 1;
+            await loadRecords('Администратор создан.');
+        },
+    });
+});
+
+function confirmPromotion(user) {
+    openDialog({
+        title: 'Назначить администратором?',
+        label: 'Назначить',
+        content: user.full_name + ' (' + user.email + ') получит полный доступ к панели администратора.',
+        async action() {
+            await adminRequest('users/' + user.id + '/promote', { method: 'PATCH' });
+        },
+        async onSuccess() {
+            if (section !== 'users') return;
+            recordsTitle.focus();
+            await loadRecords('Пользователь назначен администратором.');
+        },
+    });
+}
+
 function changeUserStatus(user) {
     const verb = user.is_active ? 'Заблокировать' : 'Разблокировать';
     openDialog({
@@ -242,6 +291,7 @@ function showSection() {
     }
     const config = sections[section];
     records.hidden = !config;
+    createAdmin.hidden = section !== 'users';
     content.hidden = !!config;
     if (!config) {
         loadPlaces();

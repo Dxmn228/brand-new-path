@@ -63,6 +63,9 @@ export function openDialog({ title, label, content, action, danger = false, onSu
 }
 
 cancel.addEventListener('click', () => dialog.close());
+dialog.addEventListener('close', () => {
+    if (!dialog.open) fields.replaceChildren();
+});
 dialog.addEventListener('cancel', event => {
     if (submit.disabled) event.preventDefault();
 });
