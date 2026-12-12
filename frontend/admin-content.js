@@ -64,33 +64,3 @@ function deletePlace(place) {
 }
 
 document.querySelector('#add-place').addEventListener('click', () => editPlace());
-
-for (const form of document.querySelectorAll('[data-content-form]')) {
-    form.addEventListener('submit', async event => {
-        event.preventDefault();
-        const data = new FormData(form);
-        const id = data.get('id');
-        data.delete('id');
-        const body = {};
-        for (const [key, value] of data) {
-            if (!value.trim()) continue;
-            body[key] = key === 'is_published' ? value === 'true' : value.trim();
-        }
-        const message = form.querySelector('[role="status"]');
-        if (!Object.keys(body).length) {
-            setStatus(message, 'Укажи хотя бы одно изменение.', true);
-            return;
-        }
-        const button = form.querySelector('button');
-        button.disabled = true;
-        setStatus(message, 'Сохраняем изменения…');
-        try {
-            await adminRequest('content/' + form.dataset.contentForm + '/' + id, { method: 'PATCH', body });
-            setStatus(message, 'Изменения сохранены.');
-        } catch (error) {
-            setStatus(message, error.message, true);
-        } finally {
-            button.disabled = false;
-        }
-    });
-}

@@ -73,9 +73,18 @@
     outline-offset: 3px;
 }
 
-.organization-applications li + li {
-    margin-block-start: 0.4rem;
+.organization-applications { padding: 0; list-style: none; }
+.organization-applications li {
+    margin-block: .75rem;
+    padding: .9rem 1rem;
+    border-radius: .6rem;
+    border-inline-start: .3rem solid #785993;
+    background: #f5f1fa;
+    overflow-wrap: anywhere;
 }
+.organization-applications li[data-status="published"] { background: #ecf8f1; border-color: #25744c; }
+.organization-applications li[data-status="rejected"] { background: #fff1f3; border-color: #a12643; }
+.organization-applications li p { margin: .25rem 0 0; white-space: pre-wrap; }
 
 .photo-picker { min-inline-size: 0; }
 .photo-picker input::file-selector-button, .photo-picker button {

@@ -101,7 +101,18 @@
                                     <label>Адрес места встречи <input name="meeting_point_address" required></label>
                                     <label>Как найти место встречи <textarea name="meeting_point_note" rows="2"></textarea></label>
                                     <label>Гид <select name="guide_id" required></select></label>
-                                    <label>Статус <select name="status" required><option value="draft">Черновик</option><option value="published">Опубликована</option><option value="unpublished">Снята с публикации</option></select></label>
+                                    <label for="application-status">Статус заявки</label>
+                                    <select id="application-status" name="status" required>
+                                        <option value="draft">На рассмотрении</option>
+                                        <option value="published">Опубликована</option>
+                                        <option value="rejected">Отклонена</option>
+                                        <option value="unpublished">Снята с публикации</option>
+                                    </select>
+                                    <div class="admin-form" id="rejection-fields" hidden>
+                                        <label for="rejection-reason">Причина отклонения для организации (обязательно)</label>
+                                        <textarea id="rejection-reason" name="rejection_reason" rows="3" maxlength="1000" disabled></textarea>
+                                        <small id="reason-error" hidden>Объясните, почему заявка отклонена.</small>
+                                    </div>
                                     <label>Обложка <select name="cover_photo_id"></select></label>
                                     <img id="excursion-cover-preview" width="192" height="128" alt="Предпросмотр обложки экскурсии" hidden>
                                     <button class="admin-button" type="submit">Сохранить экскурсию</button>
@@ -144,14 +155,30 @@
                 <div class="content-editors">
                     <section class="admin-panel" aria-labelledby="edit-guide-title">
                         <h3 id="edit-guide-title">Редактирование гида</h3>
-                        <form class="admin-form" data-content-form="guides" aria-labelledby="edit-guide-title">
-                            <label>ID гида <input type="number" min="1" step="1" name="id" required></label>
-                            <label>Имя <input name="full_name" maxlength="120"></label>
-                            <label>Биография <textarea name="bio" rows="3"></textarea></label>
-                            <label>Публикация <select name="is_published"><option value="">Не менять</option><option value="true">Опубликован</option><option value="false">Скрыт</option></select></label>
+                        <div class="admin-form">
+                            <label for="admin-guide">Гид и организация</label>
+                            <select id="admin-guide" disabled></select>
+                        </div>
+                        <form class="admin-form" id="edit-guide-form" method="post" enctype="multipart/form-data" aria-labelledby="edit-guide-title" hidden>
+                            <div class="admin-form">
+                                <img id="guide-preview" width="160" height="180" alt="Фотография гида" hidden>
+                                <label for="guide-photo">Заменить фотографию</label>
+                                <small id="guide-photo-hint">JPEG, PNG или WebP до 5 МБ и 20 Мп. Оставьте поле пустым, чтобы сохранить текущее фото.</small>
+                                <input id="guide-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="guide-photo-hint">
+                            </div>
+                            <div class="admin-form">
+                                <label for="guide-name">Имя (обязательно)</label>
+                                <input id="guide-name" name="full_name" maxlength="120" required pattern=".*\S.*">
+                                <label for="guide-bio">Описание гида</label>
+                                <textarea id="guide-bio" name="bio" rows="5" maxlength="5000"></textarea>
+                                <label for="guide-years">Стаж в годах</label>
+                                <input id="guide-years" name="experience_years" type="number" step="1" min="0" max="32767">
+                                <label for="guide-publication">Публикация</label>
+                                <select id="guide-publication" name="is_published"><option value="true">Опубликован</option><option value="false">Скрыт</option></select>
+                            </div>
                             <button class="admin-button" type="submit">Сохранить гида</button>
-                            <p class="admin-status" role="status"></p>
                         </form>
+                        <p id="guide-editor-status" class="admin-status" role="status"></p>
                     </section>
                 </div>
             </section>

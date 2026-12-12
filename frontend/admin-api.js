@@ -1,11 +1,12 @@
 export async function adminRequest(path, { method = 'GET', body, signal } = {}) {
     const token = sessionStorage.getItem('access_token');
     const headers = { Authorization: 'Bearer ' + token };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const multipart = body instanceof FormData;
+    if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
 
     const response = await fetch('/admin/' + path, {
         method, headers, signal, cache: 'no-store',
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: multipart ? body : JSON.stringify(body),
     });
     if (response.status === 204) return null;
     if (response.ok && response.headers.get('Content-Type')?.startsWith('image/')) return response.blob();

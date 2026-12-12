@@ -18,7 +18,30 @@ const themeOptions = document.querySelector('#theme-options');
 const themeStatus = document.querySelector('#theme-status');
 const addTheme = document.querySelector('#add-theme');
 const numericFields = new Set(['duration_minutes', 'guide_id', 'cover_photo_id']);
-const statusLabels = { draft: 'Ожидает публикации', published: 'Опубликована', unpublished: 'Снята с публикации' };
+const statusLabels = { draft: 'На рассмотрении', published: 'Опубликована', unpublished: 'Снята с публикации', rejected: 'Отклонена' };
+const decision = form.elements.status;
+const reason = form.elements.rejection_reason;
+const reasonError = document.querySelector('#reason-error');
+
+function updateReasonValidity() {
+    reason.setCustomValidity(reason.required && !reason.value.trim() ? reasonError.textContent : '');
+    const invalid = !reason.disabled && reason.matches(':user-invalid');
+    reasonError.hidden = !invalid;
+    reason.setAttribute('aria-invalid', String(invalid));
+    if (invalid) reason.setAttribute('aria-describedby', reasonError.id);
+    else reason.removeAttribute('aria-describedby');
+}
+
+function updateDecision() {
+    const rejected = decision.value === 'rejected';
+    document.querySelector('#rejection-fields').hidden = !rejected;
+    reason.disabled = !rejected;
+    reason.required = rejected;
+    updateReasonValidity();
+}
+
+decision.addEventListener('change', updateDecision);
+for (const event of ['input', 'blur', 'invalid']) reason.addEventListener(event, updateReasonValidity);
 let excursions = [];
 let selected;
 let listRequest;
@@ -109,11 +132,13 @@ async function loadDetails(excursionId) {
         cover.disabled = !photos.size;
 
         themeOptions.replaceChildren();
+        form.reset();
         for (const field of form.querySelectorAll('[name]')) {
             field.value = field === cover ? currentCover?.id ?? '' : excursion[field.name] ?? '';
         }
         const assigned = new Set(excursion.themes.map(theme => theme.id));
         for (const theme of themes) appendTheme(theme, assigned.has(theme.id));
+        updateDecision();
         original = new FormData(form);
         showCover();
         form.hidden = false;
@@ -204,6 +229,7 @@ form.addEventListener('submit', async event => {
     try {
         await adminRequest('content/excursions/' + selected.id, { method: 'PATCH', body });
         original = values;
+        if (body.status && body.status !== 'rejected') reason.value = '';
         if (body.title) {
             selected.title = body.title;
             heading.textContent = body.title;

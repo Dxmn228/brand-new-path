@@ -10,8 +10,9 @@ const themeStatus = document.querySelector('#organization-themes-status');
 const applicationStatus = document.querySelector('#organization-applications-status');
 const applications = document.querySelector('#organization-applications');
 const statusLabels = {
-    draft: 'Ожидает публикации',
-    published: 'Опубликована',
+    draft: 'Заявка на рассмотрении',
+    published: 'Заявка одобрена. Экскурсия опубликована в каталоге.',
+    rejected: 'Заявка отклонена',
     unpublished: 'Снята с публикации',
 };
 let organizationSession;
@@ -64,22 +65,47 @@ function addApplication(record, prepend = false) {
     const row = document.createElement('li');
     const title = document.createElement('strong');
     title.textContent = record.title;
-    row.append(title, ' · ' + (statusLabels[record.status] ?? record.status));
+    row.dataset.status = record.status;
+    const decision = document.createElement('p');
+    decision.textContent = statusLabels[record.status] ?? record.status;
+    row.append(title, decision);
+    if (record.status === 'rejected' && record.rejection_reason) {
+        const explanation = document.createElement('p');
+        explanation.textContent = 'Причина отказа — ' + record.rejection_reason;
+        row.append(explanation);
+    }
     if (prepend) applications.prepend(row);
     else applications.append(row);
 }
 
-async function loadApplications(session) {
-    setStatus(applicationStatus, 'Загружаем заявки…');
+async function loadApplications(session, refresh = false) {
+    if (!refresh) setStatus(applicationStatus, 'Загружаем заявки…');
     try {
         const records = await request('/organizations/excursions', { session });
         if (!isCurrent(session)) return;
-        for (const record of records) addApplication(record);
+        const signature = JSON.stringify(records.map(({id, title, status, rejection_reason}) =>
+            [id, title, status, rejection_reason]));
+        if (signature !== session.signature) {
+            applications.replaceChildren();
+            for (const record of records) addApplication(record);
+            session.signature = signature;
+        }
         setStatus(applicationStatus, records.length ? '' : 'Заявок пока нет.');
     } catch {
-        if (isCurrent(session)) setStatus(applicationStatus, 'Не удалось загрузить заявки. Обновите страницу для повторной попытки.', true);
+        if (isCurrent(session)) setStatus(applicationStatus, 'Не удалось обновить заявки. Повторим попытку автоматически.', true);
+    } finally {
+        if (isCurrent(session)) session.loading = false;
     }
 }
+
+function refreshApplications() {
+    const session = organizationSession;
+    if (document.hidden || !isCurrent(session) || session.loading || session.submitting) return;
+    session.loading = true;
+    session.applicationsReady = loadApplications(session, true);
+}
+
+document.addEventListener('visibilitychange', refreshApplications);
 
 async function loadGuides(session) {
     setStatus(guideStatus, 'Загружаем гидов…');
@@ -130,8 +156,10 @@ function updateWorkspace({ status, account }) {
     setStatus(themeStatus, '');
     if (!token) return;
 
-    const session = { token, controller: new AbortController() };
+    const session = { token, controller: new AbortController(), loading: true };
     organizationSession = session;
+    const timer = setInterval(refreshApplications, 30000);
+    session.controller.signal.addEventListener('abort', () => clearInterval(timer), { once: true });
     session.guidesReady = loadGuides(session);
     session.applicationsReady = loadApplications(session);
     loadThemes(session);
@@ -183,6 +211,7 @@ function handleSubmit(form, pendingMessage, submit) {
         if (button.disabled) return;
         const fields = Object.fromEntries(new FormData(form));
         const session = organizationSession;
+        if (session && form === excursionForm) session.submitting = true;
         button.disabled = true;
         setStatus(status, pendingMessage);
         try {
@@ -193,6 +222,7 @@ function handleSubmit(form, pendingMessage, submit) {
                 status.focus();
             }
         } finally {
+            if (session && form === excursionForm) session.submitting = false;
             button.disabled = false;
         }
     });
@@ -257,6 +287,7 @@ handleSubmit(excursionForm, 'Отправляем заявку…', async (field
     await session.applicationsReady;
     if (!isCurrent(session)) return;
     addApplication(record, true);
+    session.signature = null;
     setStatus(applicationStatus, '');
     excursionForm.reset();
     setStatus(status, 'Заявка на экскурсию «' + record.title + '» отправлена администратору.');
