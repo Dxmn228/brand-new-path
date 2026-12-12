@@ -3,11 +3,12 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, PositiveInt, model_validator
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel, Field, PositiveInt, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from app.api.deps import get_current_admin
 from app.api.v1.site_media import image_response
@@ -20,6 +21,8 @@ from app.models.theme import Theme
 from app.models.user import User
 from app.schemas.excursion import ExcursionPhotoRead, ThemeRead
 from app.schemas.place import PlaceCreate, PlaceUpdate, PlaceRead
+from app.schemas.guide import GuideRead
+from app.services.photo_uploads import read_photo
 
 router = APIRouter(prefix="/admin/content", tags=["Admin: Content"])
 
@@ -86,10 +89,11 @@ async def delete_place(
     await db.commit()
 
 
-ExcursionStatus = Literal["draft", "published", "unpublished"]
+ExcursionStatus = Literal["draft", "published", "unpublished", "rejected"]
 
 
 class AdminExcursionUpdate(BaseModel):
+    rejection_reason: str | None = Field(default=None, max_length=1000)
     theme_ids: set[PositiveInt] | None = None
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=10000)
@@ -122,6 +126,7 @@ class AdminExcursionOption(BaseModel):
 
 
 class AdminExcursionDetails(BaseModel):
+    rejection_reason: str | None
     id: int
     title: str
     description: str | None
@@ -185,7 +190,7 @@ async def read_excursion_editor(
     _admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    excursion = await db.get(Excursion, excursion_id)
+    excursion = await db.get(Excursion, excursion_id, options=[undefer(Excursion.rejection_reason)])
     if excursion is None:
         raise HTTPException(404, "Экскурсия не найдена")
     guides = await db.execute(
@@ -202,7 +207,10 @@ async def admin_update_excursion(
     excursion_id: int, data: AdminExcursionUpdate,
     _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ):
-    excursion = await db.get(Excursion, excursion_id, with_for_update={"key_share": True})
+    excursion = await db.get(
+        Excursion, excursion_id, options=[undefer(Excursion.rejection_reason)],
+        with_for_update={"key_share": True},
+    )
     if excursion is None:
         raise HTTPException(404, "Экскурсия не найдена")
 
@@ -224,6 +232,16 @@ async def admin_update_excursion(
         if guide_id is None:
             raise HTTPException(422, "Выберите гида из организации этой экскурсии.")
 
+    decision = changes.get("status", excursion.status)
+    if decision == "rejected":
+        reason = (changes.get("rejection_reason", excursion.rejection_reason) or "").strip()
+        if not reason:
+            raise HTTPException(422, "Объясните организации причину отклонения заявки.")
+        changes["rejection_reason"] = reason
+    elif "status" in changes or "rejection_reason" in changes:
+        changes["rejection_reason"] = None
+    if changes.get("status") == "unpublished" and excursion.published_at is None:
+        raise HTTPException(422, "Для отказа в первой публикации выберите «Отклонена» и укажите причину.")
     if changes.get("status") == "published" and excursion.published_at is None:
         excursion.published_at = datetime.now(timezone.utc)
     for field, value in changes.items():
@@ -249,20 +267,81 @@ async def admin_update_excursion(
     return {"status": "ok"}
 
 class AdminGuideUpdate(BaseModel):
-    full_name: str | None = None
-    bio: str | None = None
+    full_name: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"\S")
+    bio: str | None = Field(default=None, max_length=5000)
+    experience_years: int | None = Field(default=None, ge=0, le=32767, strict=True)
     is_published: bool | None = None
 
-@router.patch("/guides/{guide_id}")
+    @model_validator(mode="after")
+    def validate_required_fields(self):
+        for field in ("full_name", "is_published"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError("Укажите имя и статус публикации гида.")
+        return self
+
+
+class AdminGuideProfile(GuideRead):
+    organization_name: str
+
+
+@router.get("/guides", response_model=list[AdminGuideProfile])
+async def list_admin_guides(
+    _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+):
+    rows = await db.execute(
+        select(Guide, Organization.name).join(Organization, Organization.id == Guide.organization_id)
+        .order_by(Guide.full_name, Guide.id)
+    )
+    return [
+        AdminGuideProfile(**GuideRead.model_validate(guide).model_dump(), organization_name=name)
+        for guide, name in rows
+    ]
+
+
+@router.get("/guides/{guide_id}/photo")
+async def preview_guide_photo(
+    guide_id: int, _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+):
+    row = (await db.execute(
+        select(Guide.image_data, Guide.image_content_type).where(Guide.id == guide_id)
+    )).one_or_none()
+    if row is None:
+        raise HTTPException(404, "Гид не найден.")
+    response = image_response(*row)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
+@router.patch("/guides/{guide_id}/with-photo", response_model=GuideRead)
+async def update_guide_with_photo(
+    guide_id: int, photo: UploadFile, data: str = Form(),
+    _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+):
+    try:
+        changes = AdminGuideUpdate.model_validate_json(data)
+    except ValidationError as exc:
+        raise HTTPException(422, "Проверьте данные гида.") from exc
+    return await _save_guide_changes(guide_id, changes, db, await read_photo(photo))
+
+@router.patch("/guides/{guide_id}", response_model=GuideRead)
 async def admin_update_guide(
     guide_id: int, data: AdminGuideUpdate,
     _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ):
+    return await _save_guide_changes(guide_id, data, db)
+
+
+async def _save_guide_changes(
+    guide_id: int, data: AdminGuideUpdate, db: AsyncSession, photo: bytes | None = None
+):
     guide = await db.get(Guide, guide_id)
-    if not guide: raise HTTPException(404, "Гид не найден")
-    
-    for k, v in data.model_dump(exclude_unset=True).items():
-        setattr(guide, k, v)
-        
+    if guide is None:
+        raise HTTPException(404, "Гид не найден")
+    for key, value in data.model_dump(exclude_unset=True).items():
+        setattr(guide, key, value.strip() if isinstance(value, str) else value)
+    if photo is not None:
+        guide.image_data = photo
+        guide.image_content_type = "image/jpeg"
+        guide.photo_url = f"/site-media/guides/{guide.id}"
     await db.commit()
-    return {"status": "ok"}
+    return guide
