@@ -1,4 +1,5 @@
 import './favorites.js';
+import { clearReviewHistory, loadReviewHistory } from './review-history.js';
 
 const status = document.querySelector('#account-status');
 const signIn = document.querySelector('#account-sign-in');
@@ -13,11 +14,13 @@ let displayedToken;
 
 async function showAccount({ status: sessionStatus, account }) {
     const token = sessionStorage.getItem('access_token');
+    if (sessionStatus === 'signed-in' && displayedToken === token) return;
     profileRequest?.abort();
     signIn.hidden = sessionStatus !== 'guest';
     signOut.hidden = sessionStatus !== 'signed-in';
     details.hidden = true;
     if (sessionStatus !== 'signed-in' || displayedToken !== token) {
+        clearReviewHistory();
         for (const field of [name, email, phone]) field.textContent = '';
     }
     if (sessionStatus === 'guest') {
@@ -35,14 +38,10 @@ async function showAccount({ status: sessionStatus, account }) {
         status.textContent = 'Проверяем вход…';
         return;
     }
-    if (displayedToken === token) {
-        details.hidden = false;
-        return;
-    }
-
     const request = new AbortController();
     profileRequest = request;
     const organization = account.role === 'organization';
+    if (!organization) loadReviewHistory(token, request.signal);
     const endpoint = organization ? '/organizations/me' : '/users/me';
     status.textContent = 'Загружаем данные аккаунта…';
     try {

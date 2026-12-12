@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="enter_user.css">
     <link rel="stylesheet" href="registration_user.css">
     <link rel="stylesheet" href="excursions.css">
+    <link rel="stylesheet" href="reviews.css">
     <link rel="stylesheet" href="organization.css">
     <title>Личный кабинет — Новый путь</title>
 </head>
@@ -68,6 +69,11 @@
                 <h2 id="favorites-title">Избранное</h2>
                 <p id="favorite-status" role="status" tabindex="-1"></p>
                 <ul id="favorite-tours"></ul>
+            </section>
+            <section class="catalog-tour review-panel" id="my-reviews" aria-labelledby="account-reviews-title" hidden>
+                <h2 id="account-reviews-title">Мои отзывы</h2>
+                <p id="review-list-status" role="status"></p>
+                <ul id="review-list"></ul>
             </section>
             <details class="catalog-tour organization-panel" id="organization-registration" hidden>
                 <summary id="organization-register-title">Зарегистрировать организацию</summary>
