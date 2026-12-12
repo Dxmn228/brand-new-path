@@ -87,6 +87,25 @@
 .organization-applications li p { margin: .25rem 0 0; white-space: pre-wrap; }
 
 .photo-picker { min-inline-size: 0; }
+#application-places, #proposed-places fieldset {
+    min-inline-size: 0;
+    margin: 0;
+    border: 1px solid #d5ccdf;
+    border-radius: .75rem;
+    padding: 1rem;
+}
+#application-places legend { font-weight: 600; }
+#proposed-places fieldset { display: grid; gap: .4rem; margin-block: 1rem; }
+#proposed-places button {
+    justify-self: start;
+    cursor: pointer;
+    color: #962344;
+    background: white;
+    border: 1px solid;
+    border-radius: .5rem;
+    padding: .65rem;
+    font: inherit;
+}
 .photo-picker input::file-selector-button, .photo-picker button {
     background: #f3edf8;
     color: #50336c;

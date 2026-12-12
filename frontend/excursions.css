@@ -251,8 +251,7 @@
     line-height: 1.55;
 }
 
-.catalog-description p,
-.catalog-route {
+.catalog-description p {
     margin: 0;
 }
 
@@ -261,29 +260,42 @@
 }
 
 .catalog-route {
-    padding-block-start: 1rem;
-    border-block-start: 1px solid #e3dce6;
-    text-align: center;
+    margin: 0;
+    min-inline-size: 0;
+    color: #553773;
+    font: 600 1rem/1.5 system-ui, sans-serif;
 }
 
-.catalog-route a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35em;
-    box-sizing: border-box;
-    max-inline-size: 100%;
-    min-block-size: 3rem;
-    padding: 0.5rem 1rem;
-    border-radius: 0.625rem;
-    background: #553773;
-    color: white;
-    font: 600 1rem/1.3 system-ui, sans-serif;
-    text-decoration: none;
+.route-map {
+    position: relative;
+    overflow: hidden;
+    block-size: clamp(16rem, 34vw, 23rem);
+    margin-block-start: .6rem;
+    border-radius: .9rem;
+    background: #f4f1f6;
 }
 
-.catalog-route a:hover {
-    background: #432950;
+.route-map img {
+    position: absolute;
+    max-inline-size: none;
+}
+
+.route-map canvas {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+}
+
+.route-map-credits {
+    display: block;
+    margin-block-start: .25rem;
+    text-align: end;
+    font-weight: normal;
+}
+
+.route-map-credits a {
+    color: inherit;
 }
 
 .catalog-tour .quick-buy {

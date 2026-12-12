@@ -52,6 +52,7 @@
     font: clamp(1.5rem, 1.2rem + 1vw, 2.25rem)/1.2 var(--brand-font);
     overflow-wrap: anywhere;
 }
+.place-photo[hidden] + .place-copy { grid-column: 1 / -1; }
 
 .place-copy p,
 .place-location p,
