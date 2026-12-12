@@ -1,5 +1,5 @@
 import { adminRequest } from './admin-api.js';
-import { actionButton, actionGroup, appendRow, setStatus } from './admin-ui.js';
+import { actionButton, actionGroup, appendRow, openDialog, setStatus } from './admin-ui.js';
 import { showExcursionSessions } from './admin-sessions.js';
 import { assetUrl } from './catalog-data.js';
 
@@ -14,6 +14,9 @@ const status = document.querySelector('#excursion-editor-status');
 const submit = form.querySelector('button[type="submit"]');
 const cover = form.elements.cover_photo_id;
 const preview = document.querySelector('#excursion-cover-preview');
+const themeOptions = document.querySelector('#theme-options');
+const themeStatus = document.querySelector('#theme-status');
+const addTheme = document.querySelector('#add-theme');
 const numericFields = new Set(['duration_minutes', 'guide_id', 'cover_photo_id']);
 const statusLabels = { draft: 'Ожидает публикации', published: 'Опубликована', unpublished: 'Снята с публикации' };
 let excursions = [];
@@ -22,6 +25,41 @@ let listRequest;
 let detailRequest;
 let original;
 let photos;
+
+function appendTheme(theme, checked) {
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'theme_ids';
+    input.value = theme.id;
+    input.id = 'theme-' + theme.id;
+    input.checked = checked;
+    const label = document.createElement('label');
+    label.htmlFor = input.id;
+    label.append(input, theme.name);
+    themeOptions.append(label);
+}
+
+function createTheme(selectForExcursion) {
+    openDialog({
+        title: 'Новая тематика',
+        label: 'Добавить тематику',
+        content: document.querySelector('#theme-fields').content.cloneNode(true),
+        action: async data => {
+            const theme = await adminRequest('content/themes', {
+                method: 'POST', body: { name: data.get('name').trim() },
+            });
+            if (!form.hidden) appendTheme(theme, selectForExcursion);
+            if (selectForExcursion) {
+                setStatus(status, 'Тематика создана и выбрана. Сохраните экскурсию, чтобы закрепить выбор.');
+            } else {
+                setStatus(themeStatus, 'Тематика «' + theme.name + '» добавлена. Её можно выбрать при редактировании экскурсии.');
+            }
+        },
+    });
+}
+
+addTheme.addEventListener('click', () => createTheme(false));
+document.querySelector('#add-excursion-theme').addEventListener('click', () => createTheme(true));
 
 function showCover() {
     const source = assetUrl(photos.get(cover.value));
@@ -35,9 +73,10 @@ async function loadDetails(excursionId) {
     const request = new AbortController();
     detailRequest = request;
     form.hidden = true;
+    addTheme.disabled = true;
     setStatus(status, 'Загружаем экскурсию…');
     try {
-        const { excursion, guides } = await adminRequest('content/excursions/' + excursionId, { signal: request.signal });
+        const { excursion, guides, themes } = await adminRequest('content/excursions/' + excursionId, { signal: request.signal });
         if (request.signal.aborted) return;
         form.elements.guide_id.replaceChildren(...guides.map(guide =>
             new Option(guide.full_name + (guide.is_published ? '' : ' (скрыт)'), guide.id)
@@ -49,15 +88,20 @@ async function loadDetails(excursionId) {
         cover.replaceChildren(...photoOptions);
         cover.disabled = !photos.size;
 
+        themeOptions.replaceChildren();
         for (const field of form.querySelectorAll('[name]')) {
             field.value = field === cover ? currentCover?.id ?? '' : excursion[field.name] ?? '';
         }
-        original = new Map(new FormData(form));
+        const assigned = new Set(excursion.themes.map(theme => theme.id));
+        for (const theme of themes) appendTheme(theme, assigned.has(theme.id));
+        original = new FormData(form);
         showCover();
         form.hidden = false;
         setStatus(status, '');
     } catch (error) {
         if (!request.signal.aborted) setStatus(status, error.message, true);
+    } finally {
+        if (request === detailRequest) addTheme.disabled = false;
     }
 }
 
@@ -120,10 +164,14 @@ preview.addEventListener('error', () => { preview.hidden = true; });
 form.addEventListener('submit', async event => {
     event.preventDefault();
     if (submit.disabled) return;
-    const values = new Map(new FormData(form));
+    const values = new FormData(form);
     const body = {};
+    const themes = values.getAll('theme_ids');
+    if (themes.join() !== original.getAll('theme_ids').join()) {
+        body.theme_ids = themes.map(Number);
+    }
     for (const [field, value] of values) {
-        if (value === original.get(field) || (field === 'cover_photo_id' && !value)) continue;
+        if (field === 'theme_ids' || value === original.get(field) || (field === 'cover_photo_id' && !value)) continue;
         body[field] = numericFields.has(field) ? Number(value) : value.trim() || null;
     }
     if (!Object.keys(body).length) {

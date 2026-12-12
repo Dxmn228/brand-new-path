@@ -84,6 +84,14 @@ a { color: inherit; }
 input, select, textarea { max-width: 100%; min-width: 0; border: 1px solid #d5ccdf; border-radius: .5rem; background: #fff; color: inherit; padding: .55rem .65rem; font: inherit; }
 input, select { min-height: 2.65rem; }
 textarea { resize: vertical; }
+.excursion-themes { margin: 0; min-inline-size: 0; border: 1px solid var(--line); border-radius: .5rem; }
+.excursion-themes legend { font-size: .88rem; font-weight: 600; }
+#theme-options { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+#theme-options label { display: flex; align-items: center; overflow-wrap: anywhere; cursor: pointer; }
+#theme-options input { flex: none; inline-size: 1.15rem; block-size: 1.15rem; min-height: 0; accent-color: #4f3269; cursor: pointer; }
+#theme-options label, #theme-name, #add-theme, #add-excursion-theme { min-block-size: 3rem; }
+#theme-name { font-size: 1rem; border-color: #766982; }
+#theme-name:user-invalid { border-color: #a12643; }
 #filter-fields input[type="number"] { width: 10rem; }
 
 .table-region { overflow: auto; max-block-size: min(38rem, 70vh); border: 1px solid var(--line); border-radius: .75rem; }
