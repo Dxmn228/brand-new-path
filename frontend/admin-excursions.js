@@ -2,6 +2,8 @@ import { adminRequest } from './admin-api.js';
 import { actionButton, actionGroup, appendRow, openDialog, setStatus } from './admin-ui.js';
 import { showExcursionSessions } from './admin-sessions.js';
 import { assetUrl } from './catalog-data.js';
+import { showRoute, changedCoordinates } from './admin-route.js';
+import { loadPlaces } from './admin-content.js';
 
 const region = document.querySelector('#admin-excursions-region');
 const rows = document.querySelector('#admin-excursions-rows');
@@ -148,7 +150,7 @@ async function loadDetails(excursionId, focusThemes) {
     addTheme.disabled = true;
     setStatus(status, 'Загружаем экскурсию…');
     try {
-        const { excursion, guides, themes } = await adminRequest('content/excursions/' + excursionId, { signal: request.signal });
+        const { excursion, guides, themes, places } = await adminRequest('content/excursions/' + excursionId, { signal: request.signal });
         if (request.signal.aborted) return;
         form.elements.guide_id.replaceChildren(...guides.map(guide =>
             new Option(guide.full_name + (guide.is_published ? '' : ' (скрыт)'), guide.id)
@@ -163,12 +165,13 @@ async function loadDetails(excursionId, focusThemes) {
         themeOptions.replaceChildren();
         setStatus(themeEditStatus, '');
         form.reset();
-        for (const field of form.querySelectorAll('[name]')) {
+        for (const field of form.querySelectorAll('[name]:not([name^="point_"])')) {
             field.value = field === cover ? currentCover?.id ?? '' : excursion[field.name] ?? '';
         }
         const assigned = new Set(excursion.themes.map(theme => theme.id));
         for (const theme of themes) appendTheme(theme, assigned.has(theme.id));
         updateDecision();
+        showRoute(excursion, places);
         original = new FormData(form);
         showCover();
         form.hidden = false;
@@ -244,11 +247,14 @@ form.addEventListener('submit', async event => {
     if (submit.disabled) return;
     const values = new FormData(form);
     const body = {};
+    const coordinates = changedCoordinates(values, original);
+    if (coordinates.length) body.place_coordinates = coordinates;
     const themes = values.getAll('theme_ids');
     if (themes.join() !== original.getAll('theme_ids').join()) {
         body.theme_ids = themes.map(Number);
     }
     for (const [field, value] of values) {
+        if (field.startsWith('point_')) continue;
         if (field === 'theme_ids' || value === original.get(field) || (field === 'cover_photo_id' && !value)) continue;
         body[field] = numericFields.has(field) ? Number(value) : value.trim() || null;
     }
@@ -262,6 +268,7 @@ form.addEventListener('submit', async event => {
     try {
         await adminRequest('content/excursions/' + selected.id, { method: 'PATCH', body });
         original = values;
+        if (coordinates.length) loadPlaces();
         if (body.status && body.status !== 'rejected') reason.value = '';
         if (body.title) {
             selected.title = body.title;

@@ -1,4 +1,5 @@
 import { assetUrl, excursionLink, getCatalogData } from './catalog-data.js';
+import { markerUrl } from './openstreetmap.js';
 
 const status = document.querySelector('#place-status');
 const content = document.querySelector('#place-content');
@@ -14,11 +15,7 @@ function renderMap(place) {
     iframe.title = 'OpenStreetMap — ' + place.title;
     iframe.src = embed.href;
 
-    const map = new URL('https://www.openstreetmap.org/');
-    map.searchParams.set('mlat', latitude);
-    map.searchParams.set('mlon', longitude);
-    map.hash = 'map=16/' + latitude + '/' + longitude;
-    document.querySelector('.place-location a').href = map.href;
+    document.querySelector('.place-location a').href = markerUrl(place);
 }
 
 async function loadPlace() {
