@@ -77,6 +77,17 @@ a { color: inherit; }
 
 .admin-filters, #filter-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
 .admin-filters { margin-block-end: 1.25rem; }
+.admin-list-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    margin-block: 1rem;
+}
+.admin-list-search input {
+    box-sizing: border-box;
+    inline-size: min(100%, 16rem);
+}
 .admin-form, .admin-form label, .admin-filters label { display: grid; gap: .4rem; }
 .admin-form { gap: .75rem; }
 .admin-form label, .admin-filters label { font-size: .88rem; font-weight: 600; }

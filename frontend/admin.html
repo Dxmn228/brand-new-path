@@ -73,8 +73,10 @@
                         <button class="admin-button" id="add-theme" type="button" aria-haspopup="dialog">Добавить тематику</button>
                     </div>
                     <p class="admin-status" id="theme-status" role="status"></p>
-                    <label for="admin-excursion-search">Найти экскурсию по названию</label>
-                    <input id="admin-excursion-search" type="search" maxlength="200">
+                    <div class="admin-list-search">
+                        <label for="admin-excursion-search">Найти экскурсию по названию</label>
+                        <input id="admin-excursion-search" type="search" maxlength="200">
+                    </div>
                     <p class="admin-status" id="admin-excursions-status" role="status">Загружаем экскурсии…</p>
                     <div id="admin-excursions-region" class="table-region" role="region" aria-labelledby="excursions-title" tabindex="0" hidden>
                         <table>
@@ -159,15 +161,17 @@
                         <h3 id="places-title">Места</h3>
                         <button class="admin-button" id="add-place" type="button">Добавить место</button>
                     </div>
+                    <div class="admin-list-search">
+                        <label for="admin-place-search">Найти место по названию</label>
+                        <input id="admin-place-search" type="search" maxlength="200">
+                    </div>
+                    <p class="admin-status" id="places-status" role="status"></p>
                     <div id="places-region" role="region" aria-label="Список мест" tabindex="0" class="table-region" hidden>
                         <table>
                             <thead><tr><th scope="col">Место</th><th scope="col">Адрес</th><th scope="col">Slug</th><th scope="col">Действия</th></tr></thead>
                             <tbody id="place-rows"></tbody>
                         </table>
                     </div>
-                    <p class="admin-status" id="places-status" role="status"></p>
-                    <label for="admin-place-search">Найти место по названию</label>
-                    <input id="admin-place-search" type="search" maxlength="200">
                 </section>
                 <template id="session-fields">
                     <label>Дата и время начала (Москва) <input type="datetime-local" step="1" name="starts_at" required></label>
