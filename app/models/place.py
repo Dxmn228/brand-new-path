@@ -1,4 +1,4 @@
-from sqlalchemy import BigInteger, CheckConstraint, Float, ForeignKey, SmallInteger, String, Text
+from sqlalchemy import BigInteger, CheckConstraint, Float, ForeignKey, LargeBinary, SmallInteger, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -19,6 +19,7 @@ class Place(Base):
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     photo_url: Mapped[str] = mapped_column(Text)
+    image_data: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     submission_position: Mapped[int | None] = mapped_column(SmallInteger)
     excursion_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("excursions.id", ondelete="SET NULL"), index = True

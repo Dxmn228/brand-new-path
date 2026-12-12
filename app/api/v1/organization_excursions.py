@@ -100,7 +100,9 @@ async def create_excursion(
 @router.post("/with-photos", response_model=ExcursionRead, status_code=status.HTTP_201_CREATED)
 async def create_excursion_with_photos(
     data: str = Form(description="Данные ExcursionCreate в формате JSON"),
-    photos: list[UploadFile] = File(),
+    photos: list[UploadFile] | None = File(default=None),
+    place_photos: list[UploadFile] | None = File(default=None),
+    place_photo_positions: list[int] | None = Form(default=None),
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
@@ -108,15 +110,25 @@ async def create_excursion_with_photos(
         excursion = ExcursionCreate.model_validate_json(data)
     except ValidationError as exc:
         raise HTTPException(422, "Проверьте заполненные поля экскурсии.") from exc
-    if excursion.photos or len(photos) > MAX_PHOTOS:
+    if excursion.photos or len(photos or []) > MAX_PHOTOS:
         raise HTTPException(422, "Выберите до пяти файлов без дополнительных ссылок на фото.")
-    images = [await read_photo(file) for file in photos]
-    return await _save_excursion(excursion, current_org, db, images)
+    positions = place_photo_positions or []
+    files = place_photos or []
+    if (
+        len(positions) != len(files)
+        or len(set(positions)) != len(positions)
+        or any(not 0 <= position < len(excursion.places) for position in positions)
+    ):
+        raise HTTPException(422, "Для каждого фото выберите соответствующее место экскурсии.")
+    images = [await read_photo(file) for file in photos or []]
+    place_images = {position: await read_photo(file) for position, file in zip(positions, files)}
+    return await _save_excursion(excursion, current_org, db, images, place_images)
 
 
 async def _save_excursion(
     data: ExcursionCreate, current_org: Organization, db: AsyncSession,
     images: list[bytes] | None = None,
+    place_images: dict[int, bytes] | None = None,
 ):
     await _validate_guide(data.guide_id, current_org.id, db)
     await _validate_themes(data.theme_ids, db)
@@ -146,10 +158,12 @@ async def _save_excursion(
             photo.url = f"/site-media/excursion-photos/{photo.id}"
 
     for index, proposed in enumerate(data.places):
+        slug = f"tour-{excursion.id}-place-{index + 1}"
+        image = (place_images or {}).get(index)
         db.add(Place(
             **proposed.model_dump(), excursion_id=excursion.id, submission_position=index,
-            slug=f"tour-{excursion.id}-place-{index + 1}",
-            photo_url=uploaded[index].url if index < len(uploaded) else "",
+            slug=slug, image_data=image,
+            photo_url=f"/site-media/places/{slug}" if image is not None else "",
         ))
 
     await db.commit()
