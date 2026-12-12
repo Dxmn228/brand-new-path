@@ -28,14 +28,17 @@ function inputDate(value) {
 }
 
 function showSessionStatus(view, now) {
-    const { session, startsAt, spots, label } = view;
-    const closed = session.status === 'open' && startsAt <= now;
+    const { session, startsAt, spots, label, edit } = view;
+    const hasStarted = startsAt <= now;
+    const closed = session.status === 'open' && hasStarted;
+    edit.disabled = hasStarted;
+    if (hasStarted) edit.textContent = 'Редактирование недоступно';
     const state = closed ? 'closed' : session.status;
     label.textContent = statusText[state] ?? state;
     spots.textContent = state === 'open'
         ? 'Свободно ' + session.seats_left + ' из ' + session.seats_total
         : 'Забронировано ' + (session.seats_total - session.seats_left) + ' из ' + session.seats_total;
-    return state === 'open' && Number.isFinite(startsAt) ? startsAt : Infinity;
+    return startsAt > now ? startsAt : Infinity;
 }
 
 function refreshSessionStatuses(views) {
@@ -69,13 +72,14 @@ export async function showExcursionSessions(excursion, message = '') {
         const views = sessions.map(session => {
             const spots = document.createElement('span');
             const label = document.createElement('span');
+            const edit = actionButton('Редактировать', () => editSession(excursion, session));
             appendRow(rows, [
                 displayDate.format(new Date(session.starts_at)),
                 spots,
                 label,
-                actionButton('Редактировать', () => editSession(excursion, session)),
+                edit,
             ]);
-            return { session, spots, label, startsAt: Date.parse(session.starts_at) };
+            return { session, spots, label, edit, startsAt: Date.parse(session.starts_at) };
         });
         refreshSessionStatuses(views);
         region.hidden = !sessions.length;

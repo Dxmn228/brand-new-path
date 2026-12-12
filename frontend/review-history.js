@@ -5,6 +5,10 @@ const historyStatus = document.querySelector('#review-list-status');
 const list = document.querySelector('#review-list');
 const date = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Moscow' });
 
+export function formatReviewDate(value) {
+    return date.format(new Date(value));
+}
+
 export async function request(path, token, { method = 'GET', body, signal } = {}) {
     const headers = { Authorization: 'Bearer ' + token };
     if (body) headers['Content-Type'] = 'application/json';
@@ -37,7 +41,7 @@ function reviewCard(review, onEdit) {
     link.href = excursionLink(review.excursion_id);
     link.textContent = review.excursion.title;
     const rating = document.createElement('p');
-    rating.textContent = review.rating + ' из 5 · ' + date.format(new Date(review.created_at));
+    rating.textContent = review.rating + ' из 5 · ' + formatReviewDate(review.created_at);
     const comment = document.createElement('p');
     comment.className = 'review-comment';
     comment.textContent = review.comment;
