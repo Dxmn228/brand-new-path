@@ -118,10 +118,17 @@
 
                 <details id="organization-guide">
                     <summary id="organization-guide-title">Добавить гида</summary>
-                    <form id="organization-guide-form" method="post" aria-labelledby="organization-guide-title">
+                    <form id="organization-guide-form" method="post" enctype="multipart/form-data" action="/organizations/guides/with-photo" aria-labelledby="organization-guide-title">
                         <div class="organization-field organization-wide">
                             <label for="org-guide-full-name">Имя гида</label>
                             <input id="org-guide-full-name" name="full_name" maxlength="120" required>
+                        </div>
+                        <div class="organization-field organization-wide photo-picker">
+                            <label for="org-guide-photo">Фотография гида (необязательно)</label>
+                            <small id="guide-photo-hint">JPEG, PNG или WebP до 5 МБ и 20 Мп.</small>
+                            <input id="org-guide-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="guide-photo-hint">
+                            <div class="photo-previews"></div>
+                            <button type="button" hidden>Убрать фото</button>
                         </div>
                         <button class="quick-buy" type="submit">Сохранить гида</button>
                         <p class="organization-wide" role="status"></p>
@@ -131,10 +138,17 @@
                 <h3 id="organization-application-title">Новая заявка</h3>
                 <p>Поля с пометкой «необязательно» можно пропустить. После отправки экскурсия появится в панели администратора для публикации.</p>
                 <p id="organization-guides-status" role="status"></p>
-                <form id="organization-excursion-form" method="post" aria-labelledby="organization-application-title">
+                <form id="organization-excursion-form" method="post" enctype="multipart/form-data" action="/organizations/excursions/with-photos" aria-labelledby="organization-application-title">
                     <div class="organization-field organization-wide">
                         <label for="org-excursion-title">Название экскурсии</label>
                         <input id="org-excursion-title" name="title" maxlength="200" required>
+                    </div>
+                    <div class="organization-field organization-wide photo-picker">
+                        <label for="org-excursion-photos">Фотографии экскурсии (необязательно)</label>
+                        <small id="excursion-photo-hint">До 5 фотографий JPEG, PNG или WebP. Каждая до 5 МБ и 20 Мп. Первая станет обложкой.</small>
+                        <input id="org-excursion-photos" name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-describedby="excursion-photo-hint">
+                        <div class="photo-previews"></div>
+                        <button type="button" hidden>Убрать все фото</button>
                     </div>
                     <div class="organization-field">
                         <label for="org-excursion-guide-id">Гид</label>

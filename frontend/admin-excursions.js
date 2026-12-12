@@ -61,11 +61,31 @@ function createTheme(selectForExcursion) {
 addTheme.addEventListener('click', () => createTheme(false));
 document.querySelector('#add-excursion-theme').addEventListener('click', () => createTheme(true));
 
-function showCover() {
+let previewUrl;
+let previewRequest;
+
+async function showCover() {
+    previewRequest?.abort();
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    preview.hidden = true;
+    preview.removeAttribute('src');
     const source = assetUrl(photos.get(cover.value));
-    preview.hidden = !source;
-    if (source) preview.src = source;
-    else preview.removeAttribute('src');
+    if (!source) return;
+    if (source === location.origin + '/site-media/excursion-photos/' + cover.value) {
+        const request = new AbortController();
+        previewRequest = request;
+        try {
+            const blob = await adminRequest('content/excursion-photos/' + cover.value, { signal: request.signal });
+            if (request.signal.aborted) return;
+            previewUrl = URL.createObjectURL(blob);
+            preview.src = previewUrl;
+        } catch {
+            return;
+        }
+    } else {
+        preview.src = source;
+    }
+    preview.hidden = false;
 }
 
 async function loadDetails(excursionId) {

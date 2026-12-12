@@ -76,3 +76,20 @@
 .organization-applications li + li {
     margin-block-start: 0.4rem;
 }
+
+.photo-picker { min-inline-size: 0; }
+.photo-picker input::file-selector-button, .photo-picker button {
+    background: #f3edf8;
+    color: #50336c;
+    border: 1px solid #8e789f;
+    border-radius: .5rem;
+    padding: .5rem .85rem;
+    min-block-size: 3rem;
+    cursor: pointer;
+    font: inherit;
+}
+.photo-picker button { justify-self: start; }
+.photo-picker input::file-selector-button { margin-inline-end: .75rem; }
+.photo-picker input:user-invalid { border-color: #9c2149; }
+.photo-previews { display: flex; flex-wrap: wrap; gap: .75rem; }
+.photo-previews img { inline-size: min(100%, 9rem); block-size: 7rem; object-fit: contain; border-radius: .5rem; background: #f3edf8; }
