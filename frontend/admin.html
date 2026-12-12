@@ -68,7 +68,11 @@
             <section id="content" class="admin-content" aria-labelledby="content-title" hidden>
                 <h2 id="content-title">Контент</h2>
                 <section class="admin-panel" aria-labelledby="excursions-title">
-                    <div class="panel-heading"><h3 id="excursions-title">Экскурсии</h3></div>
+                    <div class="panel-heading">
+                        <h3 id="excursions-title">Экскурсии</h3>
+                        <button class="admin-button" id="add-theme" type="button" aria-haspopup="dialog">Добавить тематику</button>
+                    </div>
+                    <p class="admin-status" id="theme-status" role="status"></p>
                     <p class="admin-status" id="admin-excursions-status" role="status">Загружаем экскурсии…</p>
                     <div id="admin-excursions-region" class="table-region" role="region" aria-labelledby="excursions-title" tabindex="0" hidden>
                         <table>
@@ -83,6 +87,11 @@
                                 <h4 id="edit-excursion-title">Информация об экскурсии</h4>
                                 <form class="admin-form" id="edit-excursion-form" method="post" action="/admin/content/excursions" aria-labelledby="edit-excursion-title" hidden>
                                     <label>Название <input name="title" maxlength="200" required></label>
+                                    <fieldset class="excursion-themes">
+                                        <legend>Тематики экскурсии</legend>
+                                        <div id="theme-options"></div>
+                                        <button type="button" class="admin-button secondary" id="add-excursion-theme" aria-haspopup="dialog">Создать и выбрать тематику</button>
+                                    </fieldset>
                                     <label>Описание <textarea name="description" rows="4" maxlength="10000"></textarea></label>
                                     <label>Программа <textarea name="program" rows="4" maxlength="10000"></textarea></label>
                                     <div class="coordinate-fields">
@@ -149,6 +158,11 @@
         </div>
     </main>
 
+    <template id="theme-fields">
+        <label for="theme-name">Название тематики (обязательно)</label>
+        <small id="theme-hint">До 80 символов, например «Архитектура Москвы».</small>
+        <input id="theme-name" name="name" required maxlength="80" pattern=".*[\p{L}\p{N}].*" title="Введите название с буквами или цифрами" aria-describedby="theme-hint">
+    </template>
     <template id="admin-fields">
         <label>Имя и фамилия <input name="full_name" autocomplete="name" maxlength="120" required></label>
         <label>Email <input type="email" name="email" autocomplete="username" maxlength="254" required></label>
