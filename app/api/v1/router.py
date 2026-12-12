@@ -10,7 +10,7 @@ from app.api.v1.admin import content as admin_content
 from app.api.v1.admin import organizations as admin_organizations
 from app.api.v1.admin import reviews as admin_reviews
 from app.api.v1.admin import sessions as admin_sessions
-from app.api.v1.admin import userAs as admin_users
+from app.api.v1.admin import users as admin_users
 
 api_router = APIRouter()
 api_router.include_router(auth.router)

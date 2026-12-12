@@ -1,48 +1,20 @@
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.booking import Booking
 from app.models.excursion import Excursion, ExcursionSession
-from app.models.guide import Guide
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.pagination import Page
 from app.schemas.review import ReviewCreate, ReviewRead, ReviewUpdate
+from app.services.review_ratings import save_review
 
 router = APIRouter(tags=["Reviews"])
-
-
-async def _recalc_ratings(
-    db: AsyncSession, excursion_id: int, guide_id: int
-) -> None:
-    for model, target_id in ((Excursion, excursion_id), (Guide, guide_id)):
-        col = "excursion_id" if model is Excursion else "guide_id"
-        avg = await db.scalar(
-            select(func.avg(Review.rating)).where(
-                getattr(Review, col) == target_id,
-                Review.is_hidden.is_(False)
-            )
-        )
-        cnt = await db.scalar(
-            select(func.count()).select_from(Review).where(
-                getattr(Review, col) == target_id,
-                Review.is_hidden.is_(False)
-            )
-        ) or 0
-        
-        obj = await db.get(model, target_id)
-        if obj is None:
-            continue
-        obj.rating_avg = (
-            Decimal(str(round(float(avg), 2))) if avg is not None else Decimal("0")
-        )
-        obj.reviews_count = cnt
 
 
 async def _get_own_review(review_id: int, user: User, db: AsyncSession) -> Review:
@@ -103,11 +75,7 @@ async def create_review(
         comment=data.comment,
     )
     db.add(review)
-    await db.flush()
-    await _recalc_ratings(db, excursion.id, excursion.guide_id)
-    await db.commit()
-    await db.refresh(review)
-    return review
+    return await save_review(db, review)
 
 
 @router.patch("/reviews/{review_id}", response_model=ReviewRead)
@@ -120,25 +88,7 @@ async def update_review(
     review = await _get_own_review(review_id, current_user, db)
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(review, k, v)
-    await db.flush()
-    await _recalc_ratings(db, review.excursion_id, review.guide_id)
-    await db.commit()
-    await db.refresh(review)
-    return review
-
-
-@router.delete("/reviews/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_review(
-    review_id: int,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    review = await _get_own_review(review_id, current_user, db)
-    excursion_id, guide_id = review.excursion_id, review.guide_id
-    await db.delete(review)
-    await db.flush()
-    await _recalc_ratings(db, excursion_id, guide_id)
-    await db.commit()
+    return await save_review(db, review)
 
 
 @router.get("/excursions/{excursion_id}/reviews", response_model=Page[ReviewRead])
