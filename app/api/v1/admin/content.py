@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_admin
+from app.api.v1.site_media import image_response
 from app.db.session import get_db
 from app.models.place import Place
 from app.models.excursion import Excursion, ExcursionPhoto
@@ -161,6 +162,21 @@ async def list_excursion_options(
         .order_by((Excursion.status == "draft").desc(), Excursion.title, Excursion.id)
     )
     return rows.mappings().all()
+
+
+@router.get("/excursion-photos/{photo_id}")
+async def preview_excursion_photo(
+    photo_id: int, _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+):
+    row = (await db.execute(
+        select(ExcursionPhoto.image_data, ExcursionPhoto.image_content_type)
+        .where(ExcursionPhoto.id == photo_id)
+    )).one_or_none()
+    if row is None:
+        raise HTTPException(404, "Фото не найдено.")
+    response = image_response(*row)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @router.get("/excursions/{excursion_id}", response_model=AdminExcursionEditor)
