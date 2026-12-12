@@ -3,6 +3,7 @@ import { OrderSignInRequiredError } from './demo-order.js';
 import { assetUrl, excursionLink, formatPrice, getCatalogData, getExcursion, getExcursions } from './catalog-data.js';
 import { configureCatalogFilters } from './catalog-filters.js';
 import { createFavoriteButton } from './favorites.js';
+import { createGallery } from './tour-gallery.js';
 
 const catalog = document.querySelector('#database-catalog');
 const status = document.querySelector('#catalog-status');
@@ -38,60 +39,37 @@ function node(tag, value = '', className = '') {
     return element;
 }
 
-function image(source, alt = '') {
-    const src = assetUrl(source);
-    if (!src) return null;
-    const photo = node('img');
-    photo.src = src;
-    photo.alt = alt;
-    photo.width = 480;
-    photo.height = 320;
-    photo.loading = 'lazy';
-    photo.addEventListener('error', () => photo.remove(), { once: true });
-    return photo;
-}
-
-function addStops(card, tour) {
-    const stops = node('ol', '', 'catalog-stops');
+function addTourPhotos(card, tour) {
     const photos = tour.photos ?? [];
-    const points = tour.route_points ?? [];
-    const places = new Map((tour.places ?? []).map(place => [place.slug, place]));
-    const routeSlugs = new Set(points.map(point => point.place_slug));
-    const stopsToRender = points.map((point, index) => {
-        const place = places.get(point.place_slug);
-        return {
-            slug: point.place_slug,
-            title: place?.title ?? point.title,
-            source: place?.photo_url ?? point.photo_url ?? photos[index]?.url,
-        };
-    });
-    for (const place of places.values()) {
-        if (!routeSlugs.has(place.slug)) {
-            stopsToRender.push({ slug: place.slug, title: place.title, source: place.photo_url });
-        }
+    const images = new Map();
+    function addImage(source, title) {
+        const url = assetUrl(source);
+        if (url && (title || !images.has(url))) images.set(url, title || tour.title);
     }
+    addImage(tour.cover_url || photos.find(photo => photo.is_cover)?.url);
+    for (const photo of photos) addImage(photo.url);
 
-    if (stopsToRender.length) {
-        for (const { slug, title, source } of stopsToRender) {
-            const item = node('li');
-            const stop = node(slug ? 'a' : 'div', '', 'catalog-stop');
-            if (slug) stop.href = 'place.html?' + new URLSearchParams({ slug });
-            const photo = image(source);
-            if (photo) stop.append(photo);
-            stop.append(node('span', title));
-            item.append(stop);
-            stops.append(item);
-        }
-    } else {
-        const sources = id && photos.length ? photos.map(photo => photo.url) : [tour.cover_url];
-        for (const source of sources) {
-            const photo = image(source, tour.title);
-            if (!photo) continue;
-            const item = node('li', '', 'catalog-stop');
-            item.append(photo);
-            stops.append(item);
-        }
+    const stops = node('ol', '', 'catalog-stops');
+    const places = new Map((tour.places ?? []).map(place => [place.slug, place]));
+    function addStop(slug, title, source) {
+        addImage(source, title);
+        const item = node('li');
+        const stop = node(slug ? 'a' : 'span', title, 'catalog-stop');
+        if (slug) stop.href = 'place.html?' + new URLSearchParams({ slug });
+        item.append(stop);
+        stops.append(item);
     }
+    const routeSlugs = new Set();
+    for (const [index, point] of (tour.route_points ?? []).entries()) {
+        const place = places.get(point.place_slug);
+        routeSlugs.add(point.place_slug);
+        addStop(point.place_slug, place?.title ?? point.title,
+            place?.photo_url ?? point.photo_url ?? photos[index]?.url);
+    }
+    for (const place of places.values()) {
+        if (!routeSlugs.has(place.slug)) addStop(place.slug, place.title, place.photo_url);
+    }
+    if (images.size) card.append(createGallery(tour.title, images));
     if (stops.childElementCount) card.append(stops);
 }
 
@@ -130,7 +108,7 @@ function renderTour(tour) {
         titleRow.append(heading, createFavoriteButton(tour, favoriteFeedback));
         card.append(titleRow, favoriteFeedback);
     }
-    addStops(card, tour);
+    addTourPhotos(card, tour);
 
     const summary = node('p', '', 'catalog-meta');
     summary.textContent = [

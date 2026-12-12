@@ -159,13 +159,89 @@
     overflow-wrap: anywhere;
 }
 
-.catalog-stop img {
+.catalog-stops li:only-child { grid-column: 1 / -1; }
+.home-catalog, .database-catalog > .catalog-tour { min-inline-size: 0; }
+.tour-gallery {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    inline-size: min(100%, 42rem);
+    min-inline-size: 0;
+    justify-self: center;
+}
+.tour-gallery [hidden] { display: none; }
+.tour-track {
+    grid-area: 1 / 1;
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    touch-action: manipulation;
+    border-radius: .9rem;
+    background: #f3eff6;
+}
+.tour-track > div {
+    flex: 0 0 100%;
+    min-inline-size: 0;
+    scroll-snap-align: center;
+    aspect-ratio: 3 / 2;
+}
+.tour-track > :first-child { order: clamp(0, var(--current) - (var(--count, sibling-count()) - 3), 1); }
+.tour-track > :last-child { order: calc(-1 * clamp(0, 2 - var(--current), 1)); }
+.tour-track img {
     display: block;
     inline-size: 100%;
-    block-size: auto;
-    aspect-ratio: 3 / 2;
-    object-fit: cover;
-    border-radius: 0.75rem;
+    block-size: 100%;
+    object-fit: contain;
+}
+.tour-gallery button {
+    cursor: pointer;
+    touch-action: manipulation;
+    border: 0;
+    padding: 0;
+    background: transparent;
+}
+.tour-gallery > button {
+    grid-area: 1 / 1;
+    place-self: center start;
+    z-index: 1;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    margin-inline: .65rem;
+    border-radius: 50%;
+    background: #fff;
+    color: #553773;
+    box-shadow: 0 2px 10px #24132f40;
+    font: 2rem/1 system-ui, sans-serif;
+}
+.tour-gallery > button + button { justify-self: end; }
+.tour-gallery > button:enabled:hover { background: #553773; color: white; }
+.tour-gallery > button:disabled { opacity: .5; cursor: default; }
+.tour-gallery :focus-visible { outline: 3px solid #65174d; outline-offset: 3px; }
+.tour-markers {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-block-start: .45rem;
+}
+.tour-markers button { display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; }
+.tour-markers button::before {
+    content: "";
+    inline-size: .55rem;
+    block-size: .55rem;
+    border-radius: 1rem;
+    background: #907c9e;
+}
+.tour-markers button[aria-current]::before { inline-size: 1.4rem; background: #65174d; }
+.tour-gallery [role="status"] {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .tour-track { scroll-behavior: smooth; }
 }
 
 .catalog-description {
