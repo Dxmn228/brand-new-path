@@ -3,6 +3,7 @@ from pydantic import ValidationError
 from sqlalchemy import select, update, delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from app.api.deps import get_current_organization
 from app.db.session import get_db
@@ -68,13 +69,18 @@ async def _validate_themes(theme_ids: list[int], db: AsyncSession) -> None:
                             f"Неизвестные theme_id: {sorted(missing)}")
 
 
-@router.get("", response_model=list[ExcursionShort])
+class OrganizationApplication(ExcursionShort):
+    rejection_reason: str | None
+
+
+@router.get("", response_model=list[OrganizationApplication])
 async def list_my_excursions(
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
     rows = (await db.execute(
         select(Excursion)
+        .options(undefer(Excursion.rejection_reason))
         .where(Excursion.organization_id == current_org.id)
         .order_by(Excursion.created_at.desc())
     )).scalars().all()
@@ -195,7 +201,7 @@ async def publish_excursion(
     if excursion.status == "published":
         return excursion
 
-    if excursion.published_at is None:
+    if excursion.status != "unpublished" or excursion.published_at is None:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "Первую публикацию экскурсии подтверждает администратор.",
