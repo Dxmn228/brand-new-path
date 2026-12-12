@@ -268,9 +268,58 @@ handleSubmit(guideForm, 'Сохраняем гида…', async (fields, status,
     setStatus(status, 'Гид добавлен и выбран для новой заявки.');
 });
 
+const proposedPlaces = document.querySelector('#proposed-places');
+const addPlace = document.querySelector('#add-proposed-place');
+let placeNumber = 0;
+addPlace.addEventListener('click', () => {
+    const row = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = 'Место маршрута';
+    row.append(legend);
+    placeNumber++;
+    for (const [key, caption, limit] of [
+        ['title', 'Название', 200], ['address', 'Адрес', 500], ['description', 'Описание (необязательно)', 5000],
+    ]) {
+        const label = document.createElement('label');
+        const field = document.createElement(key === 'description' ? 'textarea' : 'input');
+        field.id = 'place-' + placeNumber + '-' + key;
+        field.name = 'place_' + key;
+        field.maxLength = limit;
+        if (key !== 'description') {
+            field.required = true;
+            field.pattern = '.*\\S.*';
+        }
+        label.htmlFor = field.id;
+        label.textContent = caption;
+        row.append(label, field);
+    }
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Убрать место';
+    remove.addEventListener('click', () => {
+        row.remove();
+        addPlace.disabled = false;
+        addPlace.focus();
+    });
+    row.append(remove);
+    proposedPlaces.append(row);
+    addPlace.disabled = proposedPlaces.childElementCount >= 30;
+    row.querySelector('input').focus();
+});
+excursionForm.addEventListener('reset', () => {
+    proposedPlaces.replaceChildren();
+    addPlace.disabled = false;
+});
+
 handleSubmit(excursionForm, 'Отправляем заявку…', async (fields, status, session) => {
     if (!isCurrent(session)) return;
     const { theme_id: theme, photos, ...data } = fields;
+    data.places = Array.from(proposedPlaces.children, row => ({
+        title: row.elements.place_title.value.trim(),
+        address: row.elements.place_address.value.trim(),
+        description: row.elements.place_description.value.trim(),
+    }));
+    for (const key of ['place_title', 'place_address', 'place_description']) delete data[key];
     for (const field of ['title', 'description', 'meeting_point_address']) data[field] = data[field].trim();
     if (!data.title || !data.description || !data.meeting_point_address) {
         throw new Error('Укажите название, описание и адрес встречи.');
