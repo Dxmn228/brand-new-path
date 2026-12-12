@@ -4,31 +4,49 @@ import { actionButton, actionGroup, appendRow, openDialog, setStatus } from './a
 const rows = document.querySelector('#place-rows');
 const region = document.querySelector('#places-region');
 const status = document.querySelector('#places-status');
+const search = document.querySelector('#admin-place-search');
+let places = [];
+
+function renderPlaces(message = '') {
+    const term = search.value.trim().toLocaleLowerCase('ru-RU');
+    const matches = places.filter(place => place.title.toLocaleLowerCase('ru-RU').includes(term));
+    rows.replaceChildren();
+    for (const place of matches) {
+        appendRow(rows, [
+            place.title, place.address, place.slug,
+            actionGroup(
+                actionButton('Редактировать', () => editPlace(place)),
+                actionButton('Удалить', () => deletePlace(place), true),
+            ),
+        ]);
+    }
+    region.hidden = !matches.length;
+    setStatus(status, message || (matches.length ? '' : term ? 'Места не найдены.' : 'Мест пока нет.'));
+}
 
 export async function loadPlaces(message = '') {
     setStatus(status, 'Загружаем места…');
     try {
-        const places = await adminRequest('content/places');
-        rows.replaceChildren();
-        for (const place of places) {
-            appendRow(rows, [
-                place.title, place.address, place.slug,
-                actionGroup(
-                    actionButton('Редактировать', () => editPlace(place)),
-                    actionButton('Удалить', () => deletePlace(place), true),
-                ),
-            ]);
-        }
-        region.hidden = !places.length;
-        setStatus(status, message || (places.length ? '' : 'Мест пока нет.'));
+        places = await adminRequest('content/places');
+        renderPlaces(message);
     } catch (error) {
         region.hidden = true;
         setStatus(status, error.message, true);
     }
 }
 
-function editPlace(place) {
+async function editPlace(place) {
     const fields = document.querySelector('#place-fields').content.cloneNode(true);
+    try {
+        const excursions = await adminRequest('content/excursions');
+        fields.querySelector('[name="excursion_id"]').replaceChildren(
+            new Option('Без привязки', ''),
+            ...excursions.map(tour => new Option(tour.title + ' · ' + tour.organization_name, tour.id)),
+        );
+    } catch (error) {
+        setStatus(status, error.message, true);
+        return;
+    }
     if (place) {
         for (const field of fields.querySelectorAll('[name]')) {
             field.value = place[field.name] ?? '';
@@ -64,3 +82,4 @@ function deletePlace(place) {
 }
 
 document.querySelector('#add-place').addEventListener('click', () => editPlace());
+search.addEventListener('input', () => renderPlaces());

@@ -2,12 +2,13 @@ import { adminRequest } from './admin-api.js';
 import { actionButton, actionGroup, appendRow, openDialog, setStatus } from './admin-ui.js';
 import { showExcursionSessions } from './admin-sessions.js';
 import { assetUrl } from './catalog-data.js';
-import { showRoute, changedCoordinates } from './admin-route.js';
+import { showRoute, changedCoordinates, addedRoutePlaces } from './admin-route.js';
 import { loadPlaces } from './admin-content.js';
 
 const region = document.querySelector('#admin-excursions-region');
 const rows = document.querySelector('#admin-excursions-rows');
 const listStatus = document.querySelector('#admin-excursions-status');
+const search = document.querySelector('#admin-excursion-search');
 const workspace = document.querySelector('#excursion-workspace');
 const heading = document.querySelector('#selected-excursion-title');
 const sessionsHeading = document.querySelector('#sessions-title');
@@ -142,7 +143,7 @@ async function showCover() {
     preview.hidden = false;
 }
 
-async function loadDetails(excursionId, focusThemes) {
+async function loadDetails(excursionId, focusThemes, message = '') {
     detailRequest?.abort();
     const request = new AbortController();
     detailRequest = request;
@@ -150,7 +151,7 @@ async function loadDetails(excursionId, focusThemes) {
     addTheme.disabled = true;
     setStatus(status, 'Загружаем экскурсию…');
     try {
-        const { excursion, guides, themes, places } = await adminRequest('content/excursions/' + excursionId, { signal: request.signal });
+        const { excursion, guides, themes, places, available_places } = await adminRequest('content/excursions/' + excursionId, { signal: request.signal });
         if (request.signal.aborted) return;
         form.elements.guide_id.replaceChildren(...guides.map(guide =>
             new Option(guide.full_name + (guide.is_published ? '' : ' (скрыт)'), guide.id)
@@ -171,12 +172,12 @@ async function loadDetails(excursionId, focusThemes) {
         const assigned = new Set(excursion.themes.map(theme => theme.id));
         for (const theme of themes) appendTheme(theme, assigned.has(theme.id));
         updateDecision();
-        showRoute(excursion, places);
+        showRoute(excursion, places, available_places);
         original = new FormData(form);
         showCover();
         form.hidden = false;
         if (focusThemes) themeGroup.focus();
-        setStatus(status, '');
+        setStatus(status, message);
     } catch (error) {
         if (!request.signal.aborted) setStatus(status, error.message, true);
     } finally {
@@ -199,7 +200,9 @@ function openExcursion(excursion, focusTarget) {
 
 function renderExcursions() {
     rows.replaceChildren();
-    for (const excursion of excursions) {
+    const term = search.value.trim().toLocaleLowerCase('ru-RU');
+    const filtered = excursions.filter(item => item.title.toLocaleLowerCase('ru-RU').includes(term));
+    for (const excursion of filtered) {
         const edit = actionButton('Редактировать', () => openExcursion(excursion, heading));
         const themes = actionButton('Тематики', () => openExcursion(excursion, themeGroup));
         themes.setAttribute('aria-label', 'Тематики экскурсии «' + excursion.title + '»');
@@ -214,8 +217,10 @@ function renderExcursions() {
         ]);
         if (excursion === selected) rows.lastElementChild.setAttribute('aria-current', 'true');
     }
-    region.hidden = !excursions.length;
+    region.hidden = !filtered.length;
+    setStatus(listStatus, filtered.length ? '' : term ? 'Экскурсии не найдены.' : 'Экскурсий пока нет.');
 }
+search.addEventListener('input', renderExcursions);
 
 export async function loadExcursions() {
     if (submit.disabled) return;
@@ -233,7 +238,6 @@ export async function loadExcursions() {
         const previous = excursions.find(excursion => excursion.id === selected?.id);
         if (previous) openExcursion(previous);
         else renderExcursions();
-        setStatus(listStatus, excursions.length ? '' : 'Экскурсий пока нет.');
     } catch (error) {
         if (!request.signal.aborted) setStatus(listStatus, error.message, true);
     }
@@ -247,6 +251,8 @@ form.addEventListener('submit', async event => {
     if (submit.disabled) return;
     const values = new FormData(form);
     const body = {};
+    const addedPlaces = addedRoutePlaces();
+    if (addedPlaces.length) body.add_place_ids = addedPlaces;
     const coordinates = changedCoordinates(values, original);
     if (coordinates.length) body.place_coordinates = coordinates;
     const themes = values.getAll('theme_ids');
@@ -277,7 +283,8 @@ form.addEventListener('submit', async event => {
         if (body.status) selected.status = body.status;
         if (body.title || body.status) renderExcursions();
         if (body.cover_photo_id && cover.options[0]?.value === '') cover.remove(0);
-        setStatus(status, 'Экскурсия сохранена.');
+        if (addedPlaces.length) await loadDetails(selected.id, false, 'Экскурсия сохранена.');
+        else setStatus(status, 'Экскурсия сохранена.');
     } catch (error) {
         setStatus(status, error.message, true);
     } finally {

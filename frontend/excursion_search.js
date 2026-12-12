@@ -19,6 +19,23 @@ function createResult(excursion) {
     return item;
 }
 
+function createPlaceResult(place) {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    const kind = document.createElement('span');
+    link.textContent = place.title;
+    link.href = 'place.html?' + new URLSearchParams({ slug: place.slug });
+    kind.textContent = 'Место';
+    item.append(link, kind);
+    return item;
+}
+
+async function search(path, params, signal) {
+    const response = await fetch(path + '?' + params, { signal });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return response.json();
+}
+
 form.addEventListener('submit', async event => {
     event.preventDefault();
     activeSearch?.abort();
@@ -27,31 +44,31 @@ form.addEventListener('submit', async event => {
 
     const query = field.value.trim().replace(/\s+/g, ' ');
     if (!query) {
-        status.textContent = 'Введите название экскурсии.';
+        status.textContent = 'Введите название экскурсии или места.';
         field.focus();
         return;
     }
 
     const request = new AbortController();
     activeSearch = request;
-    status.textContent = 'Ищем экскурсии…';
+    status.textContent = 'Ищем экскурсии и места…';
 
     try {
-        const params = new URLSearchParams({ q: query, title_only: 'true' });
-        const response = await fetch('/excursions?' + params, { signal: request.signal });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const { items, total } = await response.json();
+        const [excursionResult, placeResult] = await Promise.allSettled([
+            search('/excursions', new URLSearchParams({ q: query, title_only: 'true' }), request.signal),
+            search('/places', new URLSearchParams({ q: query }), request.signal),
+        ]);
         if (request.signal.aborted) return;
+        if (excursionResult.status === 'rejected' && placeResult.status === 'rejected') throw excursionResult.reason;
+        const excursions = excursionResult.status === 'fulfilled' ? excursionResult.value.items : [];
+        const places = placeResult.status === 'fulfilled' ? placeResult.value : [];
 
-        results.replaceChildren(...items.map(createResult));
-        results.hidden = items.length === 0;
-        if (!items.length) {
-            status.textContent = 'Экскурсии с таким названием не найдены.';
-        } else if (items.length < total) {
-            status.textContent = `Показано ${items.length} из ${total}. Уточните название экскурсии.`;
-        } else {
-            status.textContent = `Найдено экскурсий: ${total}.`;
-        }
+        results.replaceChildren(...excursions.map(createResult), ...places.map(createPlaceResult));
+        results.hidden = !results.childElementCount;
+        status.textContent = results.hidden ? 'По этому названию ничего не найдено.'
+            : `Показано экскурсий: ${excursions.length}, мест: ${places.length}.`;
+        if (excursionResult.status === 'rejected') status.textContent += ' Поиск экскурсий временно недоступен.';
+        if (placeResult.status === 'rejected') status.textContent += ' Поиск мест временно недоступен.';
     } catch {
         if (!request.signal.aborted) {
             status.textContent = 'Не удалось загрузить результаты поиска.';

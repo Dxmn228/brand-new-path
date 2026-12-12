@@ -5,8 +5,14 @@ const links = document.querySelector('#route-links');
 const route = document.querySelector('#route-url');
 const preview = document.querySelector('#route-preview');
 const decision = document.querySelector('#application-status');
+const searchField = document.querySelector('#route-place-search');
+const option = document.querySelector('#route-place-option');
+const addPlace = document.querySelector('#add-route-place');
+const status = document.querySelector('#route-place-status');
 let excursion;
 let stops = [];
+let available = [];
+const added = new Set();
 
 function externalLink(title, href) {
     const link = document.createElement('a');
@@ -45,6 +51,7 @@ function createStop(place, index) {
     const latitude = coordinate(row, place, 'latitude', 'Широта', 90);
     const longitude = coordinate(row, place, 'longitude', 'Долгота', 180);
     const marker = externalLink('Проверить точку', search.href);
+    latitude.readOnly = longitude.readOnly = place.excursion_id !== excursion.id;
     panel.append(title, externalLink(place.address || 'Найти адрес', search.href), row, marker);
     places.append(panel);
     return { id: place.id, latitude, longitude, marker };
@@ -81,23 +88,55 @@ function checkUrl() {
     route.setCustomValidity(route.value && !href ? 'Скопируйте полную ссылку на построенный маршрут OpenStreetMap.' : '');
 }
 
-export function showRoute(tour, records) {
+function filterPlaces() {
+    const term = searchField.value.trim().toLocaleLowerCase('ru-RU');
+    const matches = available.filter(place => !added.has(place.id) && place.title.toLocaleLowerCase('ru-RU').includes(term));
+    option.replaceChildren(new Option(matches.length ? 'Выберите место' : 'Нет подходящих мест', ''),
+        ...matches.map(place => new Option(place.title + ' · ' + place.address, place.id)));
+    option.disabled = !matches.length;
+    addPlace.disabled = true;
+}
+
+export function showRoute(tour, records, candidates) {
     excursion = tour;
+    available = candidates;
+    added.clear();
+    searchField.value = '';
+    status.textContent = '';
+    filterPlaces();
     places.replaceChildren();
     stops = records.map(createStop);
-    if (!stops.length) places.textContent = 'Мест в заявке нет. Можно вставить готовую ссылку на маршрут.';
     updateLinks();
     checkUrl();
 }
 
 export function changedCoordinates(values, original) {
     return stops.filter(({latitude, longitude}) =>
-        values.get(latitude.name) !== original.get(latitude.name) ||
-        values.get(longitude.name) !== original.get(longitude.name)
+        !latitude.readOnly && (values.get(latitude.name) !== original.get(latitude.name) ||
+        values.get(longitude.name) !== original.get(longitude.name))
     ).map(({id, latitude, longitude}) => ({
         id, latitude: latitude.valueAsNumber, longitude: longitude.valueAsNumber,
     }));
 }
+
+export function addedRoutePlaces() {
+    return [...added];
+}
+
+searchField.addEventListener('input', filterPlaces);
+option.addEventListener('change', () => { addPlace.disabled = !option.value; });
+addPlace.addEventListener('click', () => {
+    const place = available.find(item => String(item.id) === option.value);
+    if (!place || added.has(place.id)) return;
+    added.add(place.id);
+    stops.push(createStop(place, stops.length));
+    route.value = '';
+    checkUrl();
+    updateLinks();
+    filterPlaces();
+    searchField.focus();
+    status.textContent = 'Место «' + place.title + '» добавлено в маршрут. Сохраните экскурсию.';
+});
 
 places.addEventListener('input', updateLinks);
 decision.addEventListener('change', updateLinks);
