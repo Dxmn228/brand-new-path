@@ -103,6 +103,15 @@
                                     <label>Адрес места встречи <input name="meeting_point_address" required></label>
                                     <label>Как найти место встречи <textarea name="meeting_point_note" rows="2"></textarea></label>
                                     <label>Гид <select name="guide_id" required></select></label>
+                                    <fieldset id="route-editor" class="admin-form">
+                                        <legend>Места и маршрут</legend>
+                                        <div id="route-places" class="admin-form"></div>
+                                        <div id="route-links"></div>
+                                        <label for="route-url">Ссылка на маршрут OpenStreetMap</label>
+                                        <small id="route-hint">Откройте маршрут, уточните его на карте и вставьте адрес из браузера. Если оставить поле пустым, маршрут построится по координатам.</small>
+                                        <input type="url" id="route-url" name="route_url" maxlength="2048" aria-describedby="route-hint" placeholder="https://www.openstreetmap.org/directions?…" spellcheck="false">
+                                        <a id="route-preview" target="_blank" rel="noopener noreferrer" hidden>Проверить ссылку ↗</a>
+                                    </fieldset>
                                     <label for="application-status">Статус заявки</label>
                                     <select id="application-status" name="status" required>
                                         <option value="draft">На рассмотрении</option>
@@ -229,7 +238,7 @@
             <label>Широта <input type="number" name="latitude" min="-90" max="90" step="any" required></label>
             <label>Долгота <input type="number" name="longitude" min="-180" max="180" step="any" required></label>
         </div>
-        <label>Адрес фотографии <input name="photo_url" required></label>
+        <label>Адрес фотографии (необязательно) <input name="photo_url"></label>
         <label>ID связанной экскурсии <input type="number" name="excursion_id" min="1" step="1"></label>
     </template>
     <template id="reason-field">

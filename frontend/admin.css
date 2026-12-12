@@ -155,6 +155,14 @@ tbody th { font-weight: 650; }
 #dialog-submit.danger:hover { background: #831e36; }
 .dialog-actions { justify-content: flex-end; }
 .coordinate-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+#route-editor { margin: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; min-inline-size: 0; }
+#route-editor legend { font-weight: 700; }
+#route-editor a { color: var(--plum); overflow-wrap: anywhere; }
+#route-editor .admin-button { color: white; }
+#route-places > div { padding: .75rem; background: #f5f3f8; border-radius: .5rem; overflow-wrap: anywhere; }
+#route-editor input { inline-size: 100%; box-sizing: border-box; }
+#route-links { display: flex; flex-wrap: wrap; gap: .5rem; }
+#route-editor input:user-invalid { border-color: #a12643; }
 
 @media (max-width: 48rem) {
     body { display: block; }
