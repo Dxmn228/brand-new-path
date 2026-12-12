@@ -66,14 +66,22 @@ html [data-reveal][data-aos]:focus-within {
     font-size: clamp(1.25rem, 1rem + 1vw, 2rem);
 }
 /* The separate SVG pieces intentionally overlap within their icon. */
-.profile_icon, .header .account_button {
+.header .account_button {
+    display: flex;
+    align-items: center;
+    gap: clamp(.25rem, 1vw, .75rem);
+    color: inherit;
+    font-size: clamp(.875rem, .75rem + 1vw, 2rem);
+    text-decoration: none;
+}
+.profile_icon, .account-avatar {
     position: relative;
     display: block;
     inline-size: 3.25rem;
     block-size: 3.5rem;
     flex: none;
 }
-.profile_icon img, .account_button img {
+.profile_icon img, .account-avatar img {
     position: absolute;
     display: block;
     pointer-events: none;

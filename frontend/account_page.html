@@ -32,10 +32,13 @@
             </button>
         </div>
         <div id="account_icon" hidden>
-            <a class="account_button" href="account_page.html" aria-label="Личный кабинет" aria-current="page">
-                <img src="global visual elements/account_background.svg" class="account_background" alt="">
-                <img src="global visual elements/account_body.svg" class="account_body" alt="">
-                <img src="global visual elements/account_head.svg" class="account_head" alt="">
+            <a class="account_button" href="account_page.html" aria-current="page">
+                <span class="account-avatar" aria-hidden="true">
+                    <img src="global visual elements/account_background.svg" class="account_background" alt="">
+                    <img src="global visual elements/account_body.svg" class="account_body" alt="">
+                    <img src="global visual elements/account_head.svg" class="account_head" alt="">
+                </span>
+                <span>Аккаунт</span>
             </a>
         </div>
     </header>
@@ -200,7 +203,7 @@
                     </div>
                     <fieldset class="organization-wide" id="application-places">
                         <legend>Места экскурсии (необязательно)</legend>
-                        <p>Добавьте места в порядке посещения. Координаты уточнит администратор. Фотографии экскурсии будут сопоставлены с местами по порядку.</p>
+                        <p>Добавьте места в порядке посещения. Для каждого можно загрузить отдельное фото. Координаты уточнит администратор.</p>
                         <div id="proposed-places"></div>
                         <button class="quick-buy" id="add-proposed-place" type="button">Добавить место</button>
                     </fieldset>
