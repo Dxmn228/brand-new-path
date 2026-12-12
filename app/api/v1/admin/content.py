@@ -2,9 +2,10 @@ import re
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
-from pydantic import BaseModel, Field, PositiveInt, ValidationError, model_validator
+from pydantic import BaseModel, Field, PositiveInt, ValidationError, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -15,13 +16,13 @@ from app.api.deps import get_current_admin
 from app.api.v1.site_media import image_response
 from app.db.session import get_db
 from app.models.place import Place
-from app.models.excursion import Excursion, ExcursionPhoto
+from app.models.excursion import Excursion, ExcursionPhoto, RoutePoint
 from app.models.guide import Guide
 from app.models.organization import Organization
 from app.models.theme import Theme
 from app.models.user import User
 from app.schemas.excursion import ExcursionPhotoRead, ThemeRead
-from app.schemas.place import PlaceCreate, PlaceUpdate, PlaceRead
+from app.schemas.place import PlaceCoordinates, PlaceCreate, PlaceUpdate, PlaceRead
 from app.schemas.guide import GuideRead
 from app.services.photo_uploads import read_photo
 
@@ -102,6 +103,8 @@ async def update_place(
 ):
     place = await db.get(Place, place_id)
     if not place: raise HTTPException(404, "Место не найдено")
+    if "excursion_id" in data.model_fields_set and data.excursion_id != place.excursion_id:
+        place.submission_position = None
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(place, k, v)
     await db.commit()
@@ -122,6 +125,8 @@ ExcursionStatus = Literal["draft", "published", "unpublished", "rejected"]
 
 
 class AdminExcursionUpdate(BaseModel):
+    route_url: str | None = Field(default=None, max_length=2048)
+    place_coordinates: list[PlaceCoordinates] | None = None
     rejection_reason: str | None = Field(default=None, max_length=1000)
     theme_ids: set[PositiveInt] | None = None
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -135,6 +140,27 @@ class AdminExcursionUpdate(BaseModel):
     status: ExcursionStatus | None = None
     cover_photo_id: int | None = Field(default=None, gt=0)
     cover_url: str | None = Field(default=None, min_length=1, max_length=2000)
+
+    @field_validator("route_url")
+    @classmethod
+    def validate_route(cls, value: str | None):
+        if not value:
+            return None
+        url = urlsplit(value)
+        if (url.scheme != "https" or url.netloc not in {"www.openstreetmap.org", "openstreetmap.org"}
+                or url.path.rstrip("/") != "/directions"):
+            raise ValueError("Вставьте ссылку на маршрут с сайта OpenStreetMap.")
+        routes = parse_qs(url.query).get("route", [])
+        if len(routes) != 1 or len(routes[0].split(";")) < 2:
+            raise ValueError("Скопируйте адрес после построения маршрута между точками.")
+        for pair in routes[0].split(";"):
+            try:
+                lat, lng = map(float, pair.split(","))
+            except ValueError as exc:
+                raise ValueError("Проверьте координаты в ссылке маршрута.") from exc
+            if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+                raise ValueError("Координаты маршрута вне допустимого диапазона.")
+        return value
 
     @model_validator(mode="after")
     def validate_changes(self) -> "AdminExcursionUpdate":
@@ -155,6 +181,10 @@ class AdminExcursionOption(BaseModel):
 
 
 class AdminExcursionDetails(BaseModel):
+    route_url: str | None
+    travel_mode: str
+    meeting_lat: Decimal
+    meeting_lng: Decimal
     rejection_reason: str | None
     id: int
     title: str
@@ -178,6 +208,7 @@ class AdminExcursionGuide(BaseModel):
 
 
 class AdminExcursionEditor(BaseModel):
+    places: list[PlaceRead]
     excursion: AdminExcursionDetails
     guides: list[AdminExcursionGuide]
     themes: list[ThemeRead]
@@ -219,7 +250,9 @@ async def read_excursion_editor(
     _admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    excursion = await db.get(Excursion, excursion_id, options=[undefer(Excursion.rejection_reason)])
+    excursion = await db.get(
+        Excursion, excursion_id, options=[undefer(Excursion.rejection_reason), undefer(Excursion.travel_mode)]
+    )
     if excursion is None:
         raise HTTPException(404, "Экскурсия не найдена")
     guides = await db.execute(
@@ -228,7 +261,16 @@ async def read_excursion_editor(
         .order_by(Guide.full_name, Guide.id)
     )
     themes = await db.scalars(select(Theme).order_by(Theme.name))
-    return {"excursion": excursion, "guides": guides.mappings().all(), "themes": themes.all()}
+    places = await db.scalars(
+        select(Place)
+        .outerjoin(RoutePoint, (RoutePoint.place_id == Place.id) & (RoutePoint.excursion_id == excursion_id))
+        .where(Place.excursion_id == excursion_id)
+        .order_by(RoutePoint.position, Place.submission_position, Place.id)
+    )
+    return {
+        "excursion": excursion, "guides": guides.mappings().all(), "themes": themes.all(),
+        "places": places.unique().all(),
+    }
 
 
 @router.patch("/excursions/{excursion_id}")
@@ -249,7 +291,23 @@ async def admin_update_excursion(
             raise HTTPException(422, "Одна из тематик не найдена. Обновите список.")
         excursion.themes = list(themes)
 
-    changes = data.model_dump(exclude_unset=True, exclude={"cover_url", "cover_photo_id", "theme_ids"})
+    if data.place_coordinates is not None or data.status == "published":
+        places = (await db.scalars(
+            select(Place).where(Place.excursion_id == excursion_id).with_for_update()
+        )).all()
+        by_id = {place.id: place for place in places}
+        for coordinates in data.place_coordinates or []:
+            place = by_id.get(coordinates.id)
+            if place is None:
+                raise HTTPException(422, "Место не относится к этой экскурсии. Обновите заявку.")
+            place.latitude = coordinates.latitude
+            place.longitude = coordinates.longitude
+        if (data.status or excursion.status) == "published" and any(p.latitude is None for p in places):
+            raise HTTPException(422, "Перед публикацией укажите координаты каждого места.")
+
+    changes = data.model_dump(
+        exclude_unset=True, exclude={"cover_url", "cover_photo_id", "theme_ids", "place_coordinates"}
+    )
     for field in ("price", "guide_id", "status", "duration_minutes"):
         if changes.get(field) is None:
             changes.pop(field, None)

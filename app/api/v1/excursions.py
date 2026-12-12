@@ -289,9 +289,9 @@ async def get_public_excursion(
     result = ExcursionRead.model_validate(excursion)
     if ("places", "excursion_id") in columns:
         places = await db.execute(
-            select(Place.id, Place.slug, Place.title, Place.photo_url)
+            select(Place.id, Place.slug, Place.title, Place.photo_url, Place.latitude, Place.longitude)
             .where(Place.excursion_id == excursion_id)
-            .order_by(Place.id)
+            .order_by(Place.submission_position, Place.id)
         )
         result.places = [PlacePreview.model_validate(place) for place in places.mappings()]
 
@@ -299,7 +299,7 @@ async def get_public_excursion(
         return result
 
     points = await db.execute(
-        select(RoutePoint, Place.slug, Place.address, Place.photo_url)
+        select(RoutePoint, Place.slug, Place.address, Place.photo_url, Place.latitude, Place.longitude)
         .outerjoin(
             Place,
             (Place.id == RoutePoint.place_id)
@@ -311,9 +311,10 @@ async def get_public_excursion(
     result.route_points = [
         RoutePointRead(
             id=point.id, title=point.title, description=point.description,
-            latitude=float(point.lat), longitude=float(point.lng),
+            latitude=lat if lat is not None else float(point.lat),
+            longitude=lng if lng is not None else float(point.lng),
             address=address, photo_url=photo_url, place_slug=point_slug,
         )
-        for point, point_slug, address, photo_url in points
+        for point, point_slug, address, photo_url, lat, lng in points
     ]
     return result

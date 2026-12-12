@@ -10,6 +10,7 @@ from app.db.session import get_db
 from app.models.excursion import Excursion, ExcursionPhoto, ExcursionTheme
 from app.models.guide import Guide
 from app.models.organization import Organization
+from app.models.place import Place
 from app.models.theme import Theme
 from app.services.photo_uploads import MAX_PHOTOS, read_photo
 from app.schemas.excursion import (
@@ -120,7 +121,7 @@ async def _save_excursion(
     await _validate_guide(data.guide_id, current_org.id, db)
     await _validate_themes(data.theme_ids, db)
 
-    payload = data.model_dump(exclude={"theme_ids", "photos"})
+    payload = data.model_dump(exclude={"theme_ids", "photos", "places"})
     excursion = Excursion(organization_id=current_org.id, **payload)
     db.add(excursion)
     await db.flush()   
@@ -143,6 +144,13 @@ async def _save_excursion(
         await db.flush()
         for photo in uploaded:
             photo.url = f"/site-media/excursion-photos/{photo.id}"
+
+    for index, proposed in enumerate(data.places):
+        db.add(Place(
+            **proposed.model_dump(), excursion_id=excursion.id, submission_position=index,
+            slug=f"tour-{excursion.id}-place-{index + 1}",
+            photo_url=uploaded[index].url if index < len(uploaded) else "",
+        ))
 
     await db.commit()
     await db.refresh(excursion)

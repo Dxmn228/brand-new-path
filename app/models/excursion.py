@@ -69,6 +69,7 @@ class Excursion(Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     slug: Mapped[str | None] = mapped_column(String(100), unique=True, deferred=True)
     travel_mode: Mapped[str] = mapped_column(String(4), nullable=False, server_default="foot", deferred=True)
+    route_url: Mapped[str | None] = mapped_column(String(2048))
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     program: Mapped[str | None] = mapped_column(Text, nullable=True)
 

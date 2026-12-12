@@ -3,7 +3,7 @@ from decimal import Decimal
 from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 from app.schemas.guide import GuideShort
-from app.schemas.place import PlacePreview
+from app.schemas.place import PlacePreview, ProposedPlace
 
 
 class ThemeRead(BaseModel):
@@ -34,6 +34,7 @@ class ExcursionPhotoIn(BaseModel):
 
 
 class ExcursionCreate(BaseModel):
+    places: list[ProposedPlace] = Field(default_factory=list, max_length=30)
     guide_id: int
     plan_template_id: int | None = None
     title: str = Field(..., min_length=1, max_length=200)
@@ -100,6 +101,7 @@ class RoutePointRead(BaseModel):
 
 
 class ExcursionRead(BaseModel):
+    route_url: str | None = None
     id: int
     title: str
     slug: str | None = Field(default=None, validation_alias=AliasChoices("loaded_slug", "slug"))

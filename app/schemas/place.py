@@ -2,6 +2,19 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 
+class ProposedPlace(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=200)
+    address: str = Field(min_length=1, max_length=500)
+    description: str = Field(default="", max_length=5000)
+
+
+class PlaceCoordinates(BaseModel):
+    id: int = Field(gt=0)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
 class PlaceCreate(BaseModel):
     slug: str = Field(min_length=1, max_length=100)
     title: str = Field(min_length=1, max_length=200)
@@ -9,7 +22,7 @@ class PlaceCreate(BaseModel):
     address: str
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
-    photo_url: str = Field(min_length=1)
+    photo_url: str = ""
     excursion_id: int | None = Field(default=None, gt=0)
 
 
@@ -21,7 +34,7 @@ class PlaceUpdate(BaseModel):
     address: str | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
-    photo_url: str | None = Field(default=None, min_length=1)
+    photo_url: str | None = None
     excursion_id: int | None = Field(default=None, gt=0)
 
 
@@ -46,12 +59,12 @@ class PlacePreview(BaseModel):
     slug: str
     title: str
     photo_url: str
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class PlaceRead(PlacePreview):
     description: str
     address: str
-    latitude: float
-    longitude: float
     excursion_id: int | None = None
     excursion: PlaceExcursion | None = None
