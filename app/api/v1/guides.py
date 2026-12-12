@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +9,7 @@ from app.models.excursion import Excursion
 from app.models.guide import Guide
 from app.models.organization import Organization
 from app.schemas.guide import GuideCreate, GuideRead, GuideUpdate
+from app.services.photo_uploads import read_photo
 
 router = APIRouter(prefix="/organizations/guides", tags=["Guides"])
 public_router = APIRouter(tags=["Public guides"])
@@ -73,8 +74,29 @@ async def create_guide(
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
-    guide = Guide(organization_id=current_org.id, **data.model_dump())
+    return await _save_guide(data, current_org, db)
+
+
+@router.post("/with-photo", response_model=GuideRead, status_code=status.HTTP_201_CREATED)
+async def create_guide_with_photo(
+    photo: UploadFile,
+    full_name: str = Form(min_length=1, max_length=120, pattern=r"\S"),
+    current_org: Organization = Depends(get_current_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    return await _save_guide(
+        GuideCreate(full_name=full_name.strip()), current_org, db, await read_photo(photo)
+    )
+
+
+async def _save_guide(data: GuideCreate, org: Organization, db: AsyncSession, photo: bytes | None = None):
+    guide = Guide(organization_id=org.id, **data.model_dump())
     db.add(guide)
+    if photo is not None:
+        await db.flush()
+        guide.photo_url = f"/site-media/guides/{guide.id}"
+        guide.image_data = photo
+        guide.image_content_type = "image/jpeg"
     await db.commit()
     await db.refresh(guide)
     return guide

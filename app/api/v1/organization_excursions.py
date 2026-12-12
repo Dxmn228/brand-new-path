@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import ValidationError
 from sqlalchemy import select, update, delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +10,7 @@ from app.models.excursion import Excursion, ExcursionPhoto, ExcursionTheme
 from app.models.guide import Guide
 from app.models.organization import Organization
 from app.models.theme import Theme
+from app.services.photo_uploads import MAX_PHOTOS, read_photo
 from app.schemas.excursion import (
     ExcursionCreate, ExcursionUpdate, ExcursionRead, ExcursionShort,
     ExcursionPhotoIn, ExcursionPhotoRead,
@@ -85,6 +87,30 @@ async def create_excursion(
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
+    return await _save_excursion(data, current_org, db)
+
+
+@router.post("/with-photos", response_model=ExcursionRead, status_code=status.HTTP_201_CREATED)
+async def create_excursion_with_photos(
+    data: str = Form(description="Данные ExcursionCreate в формате JSON"),
+    photos: list[UploadFile] = File(),
+    current_org: Organization = Depends(get_current_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        excursion = ExcursionCreate.model_validate_json(data)
+    except ValidationError as exc:
+        raise HTTPException(422, "Проверьте заполненные поля экскурсии.") from exc
+    if excursion.photos or len(photos) > MAX_PHOTOS:
+        raise HTTPException(422, "Выберите до пяти файлов без дополнительных ссылок на фото.")
+    images = [await read_photo(file) for file in photos]
+    return await _save_excursion(excursion, current_org, db, images)
+
+
+async def _save_excursion(
+    data: ExcursionCreate, current_org: Organization, db: AsyncSession,
+    images: list[bytes] | None = None,
+):
     await _validate_guide(data.guide_id, current_org.id, db)
     await _validate_themes(data.theme_ids, db)
 
@@ -98,6 +124,19 @@ async def create_excursion(
 
     for p in data.photos:
         db.add(ExcursionPhoto(excursion_id=excursion.id, **p.model_dump()))
+
+    uploaded = [
+        ExcursionPhoto(
+            excursion_id=excursion.id, position=index, is_cover=index == 0,
+            url="", image_data=image, image_content_type="image/jpeg",
+        )
+        for index, image in enumerate(images or [])
+    ]
+    if uploaded:
+        db.add_all(uploaded)
+        await db.flush()
+        for photo in uploaded:
+            photo.url = f"/site-media/excursion-photos/{photo.id}"
 
     await db.commit()
     await db.refresh(excursion)
