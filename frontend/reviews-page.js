@@ -78,7 +78,13 @@ async function save(method, path, body, message) {
         await loadReviews(message);
         heading.focus();
     } catch (error) {
-        if (token === activeToken) status.textContent = error.message;
+        if (token !== activeToken) return;
+        if (method === 'PATCH' && error.status === 403) {
+            await loadReviews(error.message);
+            if (token === activeToken) heading.focus();
+        } else {
+            status.textContent = error.message;
+        }
     } finally {
         saving = submit.disabled = false;
     }

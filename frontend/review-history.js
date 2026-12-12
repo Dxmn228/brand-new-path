@@ -15,7 +15,9 @@ export async function request(path, token, { method = 'GET', body, signal } = {}
         sessionStorage.removeItem('access_token');
         checkAuthentication();
     }
-    throw new Error(typeof result?.detail === 'string' ? result.detail : 'Не удалось получить ответ сервера. Попробуйте ещё раз.');
+    const error = new Error(typeof result?.detail === 'string' ? result.detail : 'Не удалось получить ответ сервера. Попробуйте ещё раз.');
+    error.status = response.status;
+    throw error;
 }
 
 export async function readPages(path, filters, token, signal) {
@@ -48,7 +50,7 @@ function reviewCard(review, onEdit) {
         item.append(label);
     }
     item.append(comment);
-    if (onEdit) {
+    if (onEdit && !review.is_hidden) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'review-secondary';
