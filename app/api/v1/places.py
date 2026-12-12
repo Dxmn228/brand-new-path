@@ -1,45 +1,55 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import and_, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
 from app.db.session import get_db
-from app.api.v1.shared import visible_excursion_filters
-from app.models.guide import Guide
-from app.models.organization import Organization
-from app.models.excursion import Excursion
+from app.api.v1.shared import public_place_filter, published_place_excursions
 from app.models.place import Place
-from app.schemas.place import PlaceExcursion, PlaceRead
+from app.schemas.place import PlaceExcursion, PlacePreview, PlaceRead
 
 
 router = APIRouter(prefix="/places", tags=["Places"])
 
+@router.get("", response_model=list[PlacePreview])
+async def search_places(
+    q: str = Query(min_length=1, max_length=200),
+    db: AsyncSession = Depends(get_db),
+):
+    term = " ".join(q.split())
+    if not term:
+        return []
+    return (await db.scalars(
+        select(Place).where(
+            Place.title.icontains(term, autoescape=True),
+            Place.latitude.is_not(None),
+            Place.longitude.is_not(None),
+            public_place_filter(),
+        ).order_by(Place.title, Place.id).limit(20)
+    )).all()
 
 
 @router.get("/{slug}", response_model=PlaceRead)
 async def get_place(slug: str, db: AsyncSession = Depends(get_db)) -> PlaceRead:
-    result = await db.execute(
-        select(Place, Excursion.title)
-        .outerjoin(Excursion, Excursion.id == Place.excursion_id)
-        .outerjoin(Guide, Guide.id == Excursion.guide_id)
-        .outerjoin(Organization, Organization.id == Excursion.organization_id)
+    place = await db.scalar(
+        select(Place)
         .where(
             Place.slug == slug, Place.latitude.is_not(None), Place.longitude.is_not(None),
-            or_(
-                and_(Place.excursion_id.is_(None), Place.submission_position.is_(None)),
-                and_(*visible_excursion_filters()),
-            ),
+            public_place_filter(),
         )
     )
-    row = result.one_or_none()
-    if row is None:
+    if place is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Место не найдено")
 
 
-    place, excursion_title = row
-    excursion = None
-    if place.excursion_id is not None and excursion_title is not None:
-        excursion = PlaceExcursion(id=place.excursion_id, title=excursion_title)
+    related = published_place_excursions()
+    excursion = (await db.execute(
+        related.select_from(Place)
+        .where(Place.id == place.id)
+        .order_by((Place.excursion_id == related.selected_columns.id).desc().nulls_last(),
+                  related.selected_columns.id)
+        .limit(1)
+    )).mappings().first()
 
 
     return PlaceRead(
@@ -52,5 +62,5 @@ async def get_place(slug: str, db: AsyncSession = Depends(get_db)) -> PlaceRead:
         longitude=place.longitude,
         photo_url=place.photo_url,
         excursion_id=place.excursion_id,
-        excursion=excursion,
+        excursion=PlaceExcursion.model_validate(excursion) if excursion else None,
     )

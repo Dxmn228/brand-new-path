@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field, PositiveInt, ValidationError, field_validator, model_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +14,7 @@ from sqlalchemy.orm import undefer
 
 from app.api.deps import get_current_admin
 from app.api.v1.site_media import image_response
+from app.api.v1.shared import public_place_filter
 from app.db.session import get_db
 from app.models.place import Place
 from app.models.excursion import Excursion, ExcursionPhoto, RoutePoint
@@ -126,6 +127,7 @@ ExcursionStatus = Literal["draft", "published", "unpublished", "rejected"]
 
 class AdminExcursionUpdate(BaseModel):
     route_url: str | None = Field(default=None, max_length=2048)
+    add_place_ids: list[PositiveInt] = Field(default_factory=list, max_length=30)
     place_coordinates: list[PlaceCoordinates] | None = None
     rejection_reason: str | None = Field(default=None, max_length=1000)
     theme_ids: set[PositiveInt] | None = None
@@ -209,6 +211,7 @@ class AdminExcursionGuide(BaseModel):
 
 class AdminExcursionEditor(BaseModel):
     places: list[PlaceRead]
+    available_places: list[PlaceRead]
     excursion: AdminExcursionDetails
     guides: list[AdminExcursionGuide]
     themes: list[ThemeRead]
@@ -264,13 +267,56 @@ async def read_excursion_editor(
     places = await db.scalars(
         select(Place)
         .outerjoin(RoutePoint, (RoutePoint.place_id == Place.id) & (RoutePoint.excursion_id == excursion_id))
-        .where(Place.excursion_id == excursion_id)
+        .where(or_(Place.excursion_id == excursion_id, RoutePoint.id.is_not(None)))
         .order_by(RoutePoint.position, Place.submission_position, Place.id)
+    )
+    assigned = places.unique().all()
+    available = await db.scalars(
+        select(Place).where(
+            Place.id.not_in([place.id for place in assigned]),
+            Place.latitude.is_not(None), Place.longitude.is_not(None),
+            public_place_filter(),
+        ).order_by(Place.title, Place.id)
     )
     return {
         "excursion": excursion, "guides": guides.mappings().all(), "themes": themes.all(),
-        "places": places.unique().all(),
+        "places": assigned, "available_places": available.all(),
     }
+
+
+async def _append_route_places(db: AsyncSession, excursion_id: int, owned_places, place_ids):
+    points = (await db.scalars(
+        select(RoutePoint).where(RoutePoint.excursion_id == excursion_id)
+        .order_by(RoutePoint.position, RoutePoint.id)
+    )).all()
+    linked_ids = {point.place_id for point in points}
+    remaining = list(dict.fromkeys(place_ids))
+    owned_ids = {place.id for place in owned_places}
+    candidates = [place_id for place_id in remaining if place_id not in linked_ids | owned_ids]
+    if not candidates:
+        return False
+    available = (await db.scalars(
+        select(Place).where(
+            Place.id.in_(candidates),
+            Place.latitude.is_not(None), Place.longitude.is_not(None),
+            public_place_filter(),
+        )
+    )).all()
+    by_id = {place.id: place for place in available}
+    if len(by_id) != len(candidates):
+        raise HTTPException(422, "Выберите существующие места с координатами из списка.")
+    position = max((point.position for point in points), default=0)
+    route_places = [place for place in owned_places if place.id not in linked_ids and place.latitude is not None]
+    route_places.extend(by_id[place_id] for place_id in candidates)
+    if position + len(route_places) > 32767:
+        raise HTTPException(422, "В маршруте слишком много точек.")
+    for offset, place in enumerate(route_places, start=1):
+        db.add(RoutePoint(
+            excursion_id=excursion_id, place_id=place.id, position=position + offset,
+            title=place.title, description=place.description,
+            lat=place.latitude, lng=place.longitude,
+        ))
+    return True
 
 
 @router.patch("/excursions/{excursion_id}")
@@ -291,9 +337,11 @@ async def admin_update_excursion(
             raise HTTPException(422, "Одна из тематик не найдена. Обновите список.")
         excursion.themes = list(themes)
 
-    if data.place_coordinates is not None or data.status == "published":
+    route_changed = False
+    if data.place_coordinates is not None or data.status == "published" or data.add_place_ids:
         places = (await db.scalars(
-            select(Place).where(Place.excursion_id == excursion_id).with_for_update()
+            select(Place).where(Place.excursion_id == excursion_id)
+            .order_by(Place.submission_position, Place.id).with_for_update()
         )).all()
         by_id = {place.id: place for place in places}
         for coordinates in data.place_coordinates or []:
@@ -304,10 +352,14 @@ async def admin_update_excursion(
             place.longitude = coordinates.longitude
         if (data.status or excursion.status) == "published" and any(p.latitude is None for p in places):
             raise HTTPException(422, "Перед публикацией укажите координаты каждого места.")
+        if data.add_place_ids:
+            route_changed = await _append_route_places(db, excursion_id, places, data.add_place_ids)
 
     changes = data.model_dump(
-        exclude_unset=True, exclude={"cover_url", "cover_photo_id", "theme_ids", "place_coordinates"}
+        exclude_unset=True, exclude={"cover_url", "cover_photo_id", "theme_ids", "place_coordinates", "add_place_ids"}
     )
+    if route_changed:
+        changes.setdefault("route_url", None)
     for field in ("price", "guide_id", "status", "duration_minutes"):
         if changes.get(field) is None:
             changes.pop(field, None)

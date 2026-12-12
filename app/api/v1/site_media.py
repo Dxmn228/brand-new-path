@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
-from app.api.v1.shared import visible_excursion_filters
+from app.api.v1.shared import public_place_filter, visible_excursion_filters
 from app.db.session import get_db
 from app.models.excursion import Excursion, ExcursionPhoto
 from app.models.guide import Guide
@@ -136,13 +136,10 @@ async def excursion_photo(photo_id: int, db: AsyncSession = Depends(get_db)) -> 
 async def place_photo(slug: str, db: AsyncSession = Depends(get_db)) -> Response:
     image = await db.scalar(
         select(Place.image_data)
-        .join(Excursion, Excursion.id == Place.excursion_id)
-        .join(Organization, Organization.id == Excursion.organization_id)
-        .join(Guide, Guide.id == Excursion.guide_id)
         .where(
             Place.slug == slug,
             Place.photo_url == f"/site-media/places/{slug}",
-            *visible_excursion_filters(),
+            public_place_filter(),
         )
     )
     return image_response(image, "image/jpeg")
