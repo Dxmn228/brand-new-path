@@ -1,10 +1,12 @@
+import re
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PositiveInt, model_validator
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_admin
@@ -13,11 +15,38 @@ from app.models.place import Place
 from app.models.excursion import Excursion, ExcursionPhoto
 from app.models.guide import Guide
 from app.models.organization import Organization
+from app.models.theme import Theme
 from app.models.user import User
-from app.schemas.excursion import ExcursionPhotoRead
+from app.schemas.excursion import ExcursionPhotoRead, ThemeRead
 from app.schemas.place import PlaceCreate, PlaceUpdate, PlaceRead
 
 router = APIRouter(prefix="/admin/content", tags=["Admin: Content"])
+
+
+class ThemeCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/themes", response_model=ThemeRead, status_code=status.HTTP_201_CREATED)
+async def create_theme(
+    data: ThemeCreate, _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+):
+    name = " ".join(data.name.split())
+    slug = re.sub(r"[\W_]+", "-", name.lower()).strip("-")
+    if not slug or len(slug) > 80:
+        raise HTTPException(422, "Введите название с буквами или цифрами длиной до 80 символов.")
+
+    existing = await db.scalars(select(Theme.name))
+    if any(item.casefold() == name.casefold() for item in existing):
+        raise HTTPException(409, "Такая тематика уже есть. Выберите её в списке.")
+    theme = await db.scalar(
+        insert(Theme).values(name=name, slug=slug).on_conflict_do_nothing().returning(Theme)
+    )
+    if theme is None:
+        raise HTTPException(409, "Похожая тематика уже есть. Уточните название.")
+    await db.commit()
+    return theme
+
 
 @router.get("/places", response_model=list[PlaceRead])
 async def list_places(_admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)):
@@ -60,6 +89,7 @@ ExcursionStatus = Literal["draft", "published", "unpublished"]
 
 
 class AdminExcursionUpdate(BaseModel):
+    theme_ids: set[PositiveInt] | None = None
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=10000)
     program: str | None = Field(default=None, max_length=10000)
@@ -102,6 +132,7 @@ class AdminExcursionDetails(BaseModel):
     guide_id: int
     status: ExcursionStatus
     photos: list[ExcursionPhotoRead]
+    themes: list[ThemeRead]
     model_config = {"from_attributes": True}
 
 
@@ -114,6 +145,7 @@ class AdminExcursionGuide(BaseModel):
 class AdminExcursionEditor(BaseModel):
     excursion: AdminExcursionDetails
     guides: list[AdminExcursionGuide]
+    themes: list[ThemeRead]
 
 
 @router.get("/excursions", response_model=list[AdminExcursionOption])
@@ -145,7 +177,8 @@ async def read_excursion_editor(
         .where(Guide.organization_id == excursion.organization_id)
         .order_by(Guide.full_name, Guide.id)
     )
-    return {"excursion": excursion, "guides": guides.mappings().all()}
+    themes = await db.scalars(select(Theme).order_by(Theme.name))
+    return {"excursion": excursion, "guides": guides.mappings().all(), "themes": themes.all()}
 
 
 @router.patch("/excursions/{excursion_id}")
@@ -157,7 +190,13 @@ async def admin_update_excursion(
     if excursion is None:
         raise HTTPException(404, "Экскурсия не найдена")
 
-    changes = data.model_dump(exclude_unset=True, exclude={"cover_url", "cover_photo_id"})
+    if data.theme_ids is not None:
+        themes = (await db.scalars(select(Theme).where(Theme.id.in_(data.theme_ids)))).all()
+        if len(themes) != len(data.theme_ids):
+            raise HTTPException(422, "Одна из тематик не найдена. Обновите список.")
+        excursion.themes = list(themes)
+
+    changes = data.model_dump(exclude_unset=True, exclude={"cover_url", "cover_photo_id", "theme_ids"})
     for field in ("price", "guide_id", "status", "duration_minutes"):
         if changes.get(field) is None:
             changes.pop(field, None)
