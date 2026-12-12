@@ -147,6 +147,8 @@ async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession 
     if row is None:
         raise HTTPException(404, "Сеанс не найден.")
     session, maximum, duration = row
+    if session.starts_at <= datetime.now(timezone.utc):
+        raise HTTPException(409, "Сеанс уже начался. Редактирование недоступно.")
     occupied = await db.scalar(select(_occupied_seats()).where(Booking.session_id == session.id))
     if data.starts_at is not None:
         starts_at = _start_time(data.starts_at)
