@@ -293,6 +293,21 @@ addPlace.addEventListener('click', () => {
         label.textContent = caption;
         row.append(label, field);
     }
+    const photoLabel = document.createElement('label');
+    const photoInput = document.createElement('input');
+    photoInput.type = 'file';
+    photoInput.name = 'place_photo';
+    photoInput.id = 'place-' + placeNumber + '-photo';
+    photoInput.accept = 'image/jpeg,image/png,image/webp';
+    photoLabel.htmlFor = photoInput.id;
+    photoLabel.textContent = 'Фото места (необязательно, JPEG, PNG или WebP до 5 МБ)';
+    photoInput.addEventListener('change', () => {
+        const file = photoInput.files[0];
+        photoInput.setCustomValidity(file?.size > 5 * 1024 * 1024
+            ? 'Размер фотографии должен быть не больше 5 МБ.' : '');
+        photoInput.reportValidity();
+    });
+    row.append(photoLabel, photoInput);
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.textContent = 'Убрать место';
@@ -313,26 +328,33 @@ excursionForm.addEventListener('reset', () => {
 
 handleSubmit(excursionForm, 'Отправляем заявку…', async (fields, status, session) => {
     if (!isCurrent(session)) return;
-    const { theme_id: theme, photos, ...data } = fields;
-    data.places = Array.from(proposedPlaces.children, row => ({
+    const { theme_id: theme, ...data } = fields;
+    const rows = Array.from(proposedPlaces.children);
+    data.places = rows.map(row => ({
         title: row.elements.place_title.value.trim(),
         address: row.elements.place_address.value.trim(),
         description: row.elements.place_description.value.trim(),
     }));
-    for (const key of ['place_title', 'place_address', 'place_description']) delete data[key];
+    for (const key of ['photos', 'place_title', 'place_address', 'place_description', 'place_photo']) delete data[key];
     for (const field of ['title', 'description', 'meeting_point_address']) data[field] = data[field].trim();
     if (!data.title || !data.description || !data.meeting_point_address) {
         throw new Error('Укажите название, описание и адрес встречи.');
     }
     for (const field of ['guide_id', 'duration_minutes', 'max_participants']) data[field] = Number(data[field]);
     data.theme_ids = theme ? [Number(theme)] : [];
-    let payload = data;
-    if (photos.name) {
-        payload = new FormData();
-        payload.append('data', JSON.stringify(data));
-        for (const photo of excursionForm.elements.photos.files) payload.append('photos', photo);
-    }
-    const record = await request(photos.name ? excursionForm.action : '/organizations/excursions', { session, data: payload });
+    const uploads = new FormData();
+    for (const photo of excursionForm.elements.photos.files) uploads.append('photos', photo);
+    rows.forEach((row, index) => {
+        const photo = row.elements.place_photo.files[0];
+        if (!photo) return;
+        uploads.append('place_photos', photo);
+        uploads.append('place_photo_positions', index);
+    });
+    const hasUploads = uploads.has('photos') || uploads.has('place_photos');
+    if (hasUploads) uploads.append('data', JSON.stringify(data));
+    const record = await request(hasUploads ? excursionForm.action : '/organizations/excursions', {
+        session, data: hasUploads ? uploads : data,
+    });
     await session.applicationsReady;
     if (!isCurrent(session)) return;
     addApplication(record, true);
