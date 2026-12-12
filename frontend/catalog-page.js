@@ -4,6 +4,7 @@ import { assetUrl, excursionLink, formatPrice, getCatalogData, getExcursion, get
 import { configureCatalogFilters } from './catalog-filters.js';
 import { createFavoriteButton } from './favorites.js';
 import { createGallery } from './tour-gallery.js';
+import { addRouteMap } from './route-map.js';
 
 const catalog = document.querySelector('#database-catalog');
 const status = document.querySelector('#catalog-status');
@@ -74,18 +75,12 @@ function addTourPhotos(card, tour) {
 }
 
 function addRoute(card, tour) {
-    if (!tour.route_points || tour.route_points.length < 2) return;
-    const coordinates = tour.route_points.map(point => point.latitude + ',' + point.longitude);
-    const osm = new URL('https://www.openstreetmap.org/directions');
-    osm.searchParams.set('engine', tour.travel_mode === 'car' ? 'fossgis_osrm_car' : 'fossgis_osrm_foot');
-    osm.searchParams.set('route', coordinates.join(';'));
-    const wrapper = node('p', '', 'catalog-route');
-    const route = node('a', 'Маршрут на OpenStreetMap ↗');
-    route.href = osm.href;
-    route.target = '_blank';
-    route.rel = 'noopener';
-    wrapper.append(route);
-    card.append(wrapper);
+    const points = [...(tour.route_points ?? [])];
+    const slugs = new Set(points.map(point => point.place_slug));
+    for (const place of tour.places ?? []) {
+        if (!slugs.has(place.slug) && place.latitude != null && place.longitude != null) points.push(place);
+    }
+    addRouteMap(card, tour, points);
 }
 
 function renderTour(tour) {
@@ -130,7 +125,7 @@ function renderTour(tour) {
         }
         card.append(copy);
     }
-    if (!home) addRoute(card, tour);
+    addRoute(card, tour);
     const button = node('button', home ? 'Купить в один клик' : 'Добавить в корзину', 'quick-buy');
     button.type = 'button';
     card.append(button);
