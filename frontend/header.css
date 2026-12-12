@@ -215,10 +215,15 @@ html [data-reveal][data-aos]:focus-within {
     font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem);
     line-height: 1.3;
 }
+:is(.page_content, .guides-layout, .catalog-layout, .place-layout) {
+    --nav-size: clamp(1rem, 0.5rem + 0.833333vw, 1.5rem);
+    --nav-width: calc(9.5 * var(--nav-size));
+    --layout-edge: max(1rem, (100vw - var(--guides-layout-width, 1050px)) / 2);
+    /* Reserve only the part of the menu that doesn't fit in the outer margin. */
+    --nav-track: max(var(--side-column, 7.25rem), var(--nav-width) + 1rem - var(--layout-edge));
+}
 .guides-shortcut {
-    position: sticky;
-    inset-block-start: 0;
-    justify-self: start;
+    min-inline-size: 0;
     z-index: 5;
 }
 .guides-button {
@@ -263,7 +268,7 @@ html [data-reveal][data-aos]:focus-within {
     outline-offset: -2px;
 }
 .guides-shortcut-stack {
-    --guides-nav-gap: 1.25rem;
+    --guides-nav-gap: clamp(0.75rem, 0.25rem + 0.833333vw, 1.25rem);
     --guides-stack-offset: calc(3rem + var(--guides-nav-gap));
 }
 .guides-nav {
@@ -273,8 +278,18 @@ html [data-reveal][data-aos]:focus-within {
     inline-size: max-content;
     gap: var(--guides-nav-gap);
 }
-.guides-nav .guides-button {
-    font-size: clamp(1rem, 1.6vw, 1.5rem);
+.guides-nav :is(.guides-button, .cart-link) {
+    font-size: var(--nav-size);
+    padding-inline: 0.333em;
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.guides-nav .cart-nav-entry {
+    max-inline-size: 100%;
+}
+.guides-nav .cart-count {
+    white-space: nowrap;
 }
 .guides-nav .guides-button:hover {
     z-index: 1;
@@ -285,10 +300,14 @@ html [data-reveal][data-aos]:focus-within {
         grid-area: 2 / 1 / span 4;
         justify-self: stretch;
         margin-block-start: calc(1.5rem - var(--section-gap));
-        margin-inline-start: calc(
-            clamp(1rem, (100vw - 1050px) / 2, 8vw)
-            - max(1rem, (100vw - var(--guides-layout-width, 1050px)) / 2)
-        );
+        margin-inline-start: min(8vw - var(--layout-edge), 100% - var(--nav-width));
+    }
+    .guides-nav {
+        max-inline-size: 100%;
+    }
+    .guides-nav .cart-notice {
+        max-inline-size: var(--nav-width);
+        overflow-wrap: anywhere;
     }
     .guides-shortcut-aligned {
         /* Align with the home page's intro below the hero photo. */
@@ -310,7 +329,7 @@ html [data-reveal][data-aos]:focus-within {
         align-items: flex-start;
     }
     .page_content {
-        grid-template-columns: 7.25rem minmax(0, 1fr) 7.25rem;
+        grid-template-columns: var(--nav-track) minmax(0, 1fr) var(--nav-track);
         column-gap: 2rem;
     }
     .middle {
@@ -500,6 +519,19 @@ html [data-reveal][data-aos]:focus-within {
     }
 }
 @media (width < 60rem) {
+    .guides-nav {
+        flex-flow: row wrap;
+        inline-size: 100%;
+        justify-content: center;
+        align-items: center;
+        gap: 0.25rem 1rem;
+    }
+    .guides-nav .cart-notice {
+        inset-inline-start: auto;
+        inset-inline-end: 0;
+        max-inline-size: 100%;
+        overflow-wrap: anywhere;
+    }
     .tour_of_churches, .animals_world, .culture {
         scroll-margin-block-start: 8rem;
     }

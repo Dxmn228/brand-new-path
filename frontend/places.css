@@ -96,6 +96,7 @@
 
 @media (min-width: 60rem) {
     .place-layout {
-        grid-template-columns: 8rem minmax(0, 1fr) 8rem;
+        --side-column: 8rem;
+        grid-template-columns: var(--nav-track) minmax(0, 1fr) var(--nav-track);
     }
 }

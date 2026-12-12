@@ -238,7 +238,8 @@
 @media (min-width: 60rem) {
     .catalog-layout {
         display: grid;
-        grid-template-columns: 8rem minmax(0, 1fr) 8rem;
+        --side-column: 8rem;
+        grid-template-columns: var(--nav-track) minmax(0, 1fr) var(--nav-track);
         column-gap: 2rem;
     }
 

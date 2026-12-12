@@ -27,7 +27,7 @@
 @media (min-width: 60rem) {
     .guides-layout {
         display: grid;
-        grid-template-columns: 7.25rem minmax(0, 1fr);
+        grid-template-columns: var(--nav-track) minmax(0, 1fr);
         column-gap: 2rem;
     }
 }
