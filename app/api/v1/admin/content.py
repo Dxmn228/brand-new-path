@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field, PositiveInt, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -27,28 +28,56 @@ from app.services.photo_uploads import read_photo
 router = APIRouter(prefix="/admin/content", tags=["Admin: Content"])
 
 
-class ThemeCreate(BaseModel):
+class ThemeName(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
 
-@router.post("/themes", response_model=ThemeRead, status_code=status.HTTP_201_CREATED)
-async def create_theme(
-    data: ThemeCreate, _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
-):
+async def _theme_values(data: ThemeName, db: AsyncSession, exclude_id: int | None = None):
     name = " ".join(data.name.split())
     slug = re.sub(r"[\W_]+", "-", name.lower()).strip("-")
     if not slug or len(slug) > 80:
         raise HTTPException(422, "Введите название с буквами или цифрами длиной до 80 символов.")
 
-    existing = await db.scalars(select(Theme.name))
+    query = select(Theme.name)
+    if exclude_id is not None:
+        query = query.where(Theme.id != exclude_id)
+    existing = await db.scalars(query)
     if any(item.casefold() == name.casefold() for item in existing):
         raise HTTPException(409, "Такая тематика уже есть. Выберите её в списке.")
+    return name, slug
+
+
+@router.post("/themes", response_model=ThemeRead, status_code=status.HTTP_201_CREATED)
+async def create_theme(
+    data: ThemeName, _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
+):
+    name, slug = await _theme_values(data, db)
     theme = await db.scalar(
         insert(Theme).values(name=name, slug=slug).on_conflict_do_nothing().returning(Theme)
     )
     if theme is None:
         raise HTTPException(409, "Похожая тематика уже есть. Уточните название.")
     await db.commit()
+    return theme
+
+
+@router.patch("/themes/{theme_id}", response_model=ThemeRead)
+async def rename_theme(
+    theme_id: PositiveInt, data: ThemeName,
+    _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db),
+):
+    theme = await db.get(Theme, theme_id)
+    if theme is None:
+        raise HTTPException(404, "Тематика не найдена. Обновите список.")
+    # Keep existing catalog filter URLs valid when the display name changes.
+    theme.name, _ = await _theme_values(data, db, exclude_id=theme.id)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if getattr(exc.orig, "sqlstate", None) != "23505":
+            raise
+        raise HTTPException(409, "Такая тематика уже есть.") from exc
     return theme
 
 
