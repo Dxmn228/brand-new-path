@@ -1,0 +1,124 @@
+import { adminRequest } from './admin-api.js';
+import { setStatus } from './admin-ui.js';
+import { assetUrl } from './catalog-data.js';
+
+const select = document.querySelector('#admin-guide');
+const form = document.querySelector('#edit-guide-form');
+const message = document.querySelector('#guide-editor-status');
+const preview = document.querySelector('#guide-preview');
+const photo = form.elements.photo;
+const submit = form.querySelector('button');
+let guides = new Map();
+let request;
+let photoRequest;
+let objectUrl;
+
+function guideLabel(guide) {
+    return guide.full_name + ' · ' + guide.organization_name + ' (#' + guide.id + ')';
+}
+
+async function showPhoto(guide, file) {
+    photoRequest?.abort();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    preview.hidden = true;
+    preview.removeAttribute('src');
+    let source = assetUrl(guide.photo_url);
+    if (!file && source === location.origin + '/site-media/guides/' + guide.id) {
+        const controller = new AbortController();
+        photoRequest = controller;
+        try {
+            file = await adminRequest('content/guides/' + guide.id + '/photo', { signal: controller.signal });
+            if (controller.signal.aborted) return;
+        } catch {
+            if (!controller.signal.aborted) setStatus(message, 'Не удалось загрузить фото гида.', true);
+            return;
+        }
+    }
+    if (file) {
+        objectUrl = URL.createObjectURL(file);
+        source = objectUrl;
+    }
+    if (source) {
+        preview.src = source;
+        preview.hidden = false;
+    }
+}
+
+function showGuide() {
+    const guide = guides.get(select.value);
+    form.hidden = !guide;
+    form.reset();
+    photo.setCustomValidity('');
+    setStatus(message, '');
+    if (!guide) return;
+    for (const field of form.querySelectorAll('[name]:not([type=file])')) {
+        field.value = guide[field.name] ?? '';
+    }
+    showPhoto(guide);
+}
+
+export async function loadGuides() {
+    if (submit.disabled) return;
+    request?.abort();
+    photoRequest?.abort();
+    const controller = new AbortController();
+    request = controller;
+    select.disabled = form.hidden = true;
+    setStatus(message, 'Загружаем гидов…');
+    try {
+        const records = await adminRequest('content/guides', { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        guides = new Map(records.map(guide => [String(guide.id), guide]));
+        const previous = select.value;
+        select.replaceChildren(new Option('Выберите гида', ''), ...records.map(guide => new Option(guideLabel(guide), guide.id)));
+        if (guides.has(previous)) select.value = previous;
+        showGuide();
+        select.disabled = !records.length;
+        if (!records.length) setStatus(message, 'Гидов пока нет.');
+    } catch (error) {
+        if (!controller.signal.aborted) setStatus(message, error.message, true);
+    }
+}
+
+select.addEventListener('change', showGuide);
+photo.addEventListener('change', () => {
+    const file = photo.files[0];
+    photo.setCustomValidity(file?.size > 5 * 1024 * 1024 ? 'Выберите фотографию до 5 МБ.' : '');
+    showPhoto(guides.get(select.value), photo.reportValidity() ? file : null);
+});
+
+form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const guide = guides.get(select.value);
+    const fields = form.elements;
+    const changes = {
+        full_name: fields.full_name.value.trim(),
+        bio: fields.bio.value.trim() || null,
+        experience_years: fields.experience_years.value === '' ? null : fields.experience_years.valueAsNumber,
+        is_published: fields.is_published.value === 'true',
+    };
+    const file = photo.files[0];
+    let body = changes;
+    if (file) {
+        body = new FormData();
+        body.append('data', JSON.stringify(changes));
+        body.append('photo', file);
+    }
+    submit.disabled = select.disabled = true;
+    setStatus(message, 'Сохраняем изменения…');
+    try {
+        const path = 'content/guides/' + guide.id + (file ? '/with-photo' : '');
+        const saved = await adminRequest(path, { method: 'PATCH', body });
+        Object.assign(guide, saved);
+        select.selectedOptions[0].textContent = guideLabel(guide);
+        const option = document.querySelector('#edit-excursion-form select[name=guide_id] option[value="' + guide.id + '"]');
+        if (option) option.textContent = guide.full_name + (guide.is_published ? '' : ' (скрыт)');
+        showGuide();
+        setStatus(message, 'Данные гида сохранены.');
+    } catch (error) {
+        setStatus(message, error.message, true);
+    } finally {
+        submit.disabled = select.disabled = false;
+    }
+});

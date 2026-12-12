@@ -109,6 +109,18 @@ tbody th { font-weight: 650; }
 .admin-content, .content-editors { display: grid; gap: 1rem; }
 .content-editors { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .content-editors h3 { margin-block-end: 1rem; }
+#edit-guide-form {
+    margin-block-start: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    align-items: start;
+}
+#edit-guide-form > div, .content-editors > section { min-inline-size: 0; }
+#edit-guide-form button { grid-column: 1 / -1; }
+#guide-preview { max-inline-size: 100%; object-fit: contain; border-radius: .75rem; background: #f5f3f8; }
+#guide-photo, #guide-photo::file-selector-button { cursor: pointer; }
+#guide-photo, #admin-guide, #edit-guide-form input, #edit-guide-form select { min-block-size: 3rem; }
+#reason-error { color: #a12643; }
+#rejection-reason:user-invalid, #edit-guide-form input:user-invalid { border-color: #a12643; }
 #admin-excursions-region table { min-width: 0; }
 #admin-excursions-rows [aria-current] { background: #f7f2fa; }
 #excursion-workspace {

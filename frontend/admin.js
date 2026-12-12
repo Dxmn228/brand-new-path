@@ -1,5 +1,6 @@
 import { adminRequest } from './admin-api.js';
 import { loadPlaces } from './admin-content.js';
+import { loadGuides } from './admin-guides.js';
 import { loadExcursions } from './admin-excursions.js';
 import { actionButton, actionGroup, appendRow, detailCell, openDialog, setStatus } from './admin-ui.js';
 
@@ -295,6 +296,7 @@ function showSection() {
     content.hidden = !!config;
     if (!config) {
         loadPlaces();
+        loadGuides();
         loadExcursions();
         return;
     }
