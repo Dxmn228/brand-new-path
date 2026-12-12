@@ -158,7 +158,7 @@ tbody th { font-weight: 650; }
 #route-editor { margin: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; min-inline-size: 0; }
 #route-editor legend { font-weight: 700; }
 #route-editor a { color: var(--plum); overflow-wrap: anywhere; }
-#route-editor .admin-button { color: white; }
+#route-editor a.admin-button { color: white; }
 #route-places > div { padding: .75rem; background: #f5f3f8; border-radius: .5rem; overflow-wrap: anywhere; }
 #route-editor input { inline-size: 100%; box-sizing: border-box; }
 #route-links { display: flex; flex-wrap: wrap; gap: .5rem; }

@@ -73,6 +73,8 @@
                         <button class="admin-button" id="add-theme" type="button" aria-haspopup="dialog">Добавить тематику</button>
                     </div>
                     <p class="admin-status" id="theme-status" role="status"></p>
+                    <label for="admin-excursion-search">Найти экскурсию по названию</label>
+                    <input id="admin-excursion-search" type="search" maxlength="200">
                     <p class="admin-status" id="admin-excursions-status" role="status">Загружаем экскурсии…</p>
                     <div id="admin-excursions-region" class="table-region" role="region" aria-labelledby="excursions-title" tabindex="0" hidden>
                         <table>
@@ -106,6 +108,12 @@
                                     <fieldset id="route-editor" class="admin-form">
                                         <legend>Места и маршрут</legend>
                                         <div id="route-places" class="admin-form"></div>
+                                        <label for="route-place-search">Найти готовое место по названию</label>
+                                        <input type="search" id="route-place-search" maxlength="200">
+                                        <label for="route-place-option">Место с координатами</label>
+                                        <select id="route-place-option"></select>
+                                        <button type="button" class="admin-button secondary" id="add-route-place">Добавить в маршрут</button>
+                                        <p id="route-place-status" class="admin-status" role="status"></p>
                                         <div id="route-links"></div>
                                         <label for="route-url">Ссылка на маршрут OpenStreetMap</label>
                                         <small id="route-hint">Откройте маршрут, уточните его на карте и вставьте адрес из браузера. Если оставить поле пустым, маршрут построится по координатам.</small>
@@ -158,6 +166,8 @@
                         </table>
                     </div>
                     <p class="admin-status" id="places-status" role="status"></p>
+                    <label for="admin-place-search">Найти место по названию</label>
+                    <input id="admin-place-search" type="search" maxlength="200">
                 </section>
                 <template id="session-fields">
                     <label>Дата и время начала (Москва) <input type="datetime-local" step="1" name="starts_at" required></label>
@@ -239,7 +249,7 @@
             <label>Долгота <input type="number" name="longitude" min="-180" max="180" step="any" required></label>
         </div>
         <label>Адрес фотографии (необязательно) <input name="photo_url"></label>
-        <label>ID связанной экскурсии <input type="number" name="excursion_id" min="1" step="1"></label>
+        <label>Связанная экскурсия <select name="excursion_id"></select></label>
     </template>
     <template id="reason-field">
         <label>Причина скрытия <textarea name="reason" minlength="3" maxlength="500" rows="3" required></textarea></label>
