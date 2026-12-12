@@ -65,7 +65,7 @@ async def create_review(
         select(Booking).where(
             Booking.id == data.booking_id,
             Booking.user_id == current_user.id,
-        )
+        ).with_for_update(of=Booking)
     )
     if booking is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Бронирование не найдено")
@@ -120,6 +120,7 @@ async def update_review(
     review = await _get_own_review(review_id, current_user, db)
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(review, k, v)
+    await db.flush()
     await _recalc_ratings(db, review.excursion_id, review.guide_id)
     await db.commit()
     await db.refresh(review)

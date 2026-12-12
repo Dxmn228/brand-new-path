@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -45,7 +46,7 @@ async def list_my_favorites(
     rows = (await db.execute(
         select(Favorite)
         .where(Favorite.user_id == current_user.id)
-        .order_by(Favorite.created_at.desc())
+        .order_by(Favorite.created_at.desc(), Favorite.excursion_id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     )).scalars().all()
@@ -68,19 +69,17 @@ async def add_favorite(
 ):
     await _ensure_visible_excursion(excursion_id, db)
 
-    existing = await db.scalar(
-        select(Favorite).where(
-            Favorite.user_id == current_user.id,
-            Favorite.excursion_id == excursion_id,
-        )
+    added = await db.scalar(
+        insert(Favorite)
+        .values(user_id=current_user.id, excursion_id=excursion_id)
+        .on_conflict_do_nothing(index_elements=[Favorite.user_id, Favorite.excursion_id])
+        .returning(Favorite.excursion_id)
     )
-    if existing is not None:
-        # Идемпотентно: не 409, а 200
+    await db.commit()
+    if added is None:
         response.status_code = status.HTTP_200_OK
         return {"status": "already_favorited"}
 
-    db.add(Favorite(user_id=current_user.id, excursion_id=excursion_id))
-    await db.commit()
     return {"status": "added"}
 
 

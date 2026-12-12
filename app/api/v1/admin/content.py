@@ -12,6 +12,7 @@ from app.db.session import get_db
 from app.models.place import Place
 from app.models.excursion import Excursion, ExcursionPhoto
 from app.models.guide import Guide
+from app.models.organization import Organization
 from app.models.user import User
 from app.schemas.excursion import ExcursionPhotoRead
 from app.schemas.place import PlaceCreate, PlaceUpdate, PlaceRead
@@ -84,6 +85,7 @@ class AdminExcursionUpdate(BaseModel):
 class AdminExcursionOption(BaseModel):
     id: int
     title: str
+    organization_name: str
     max_participants: int
     status: ExcursionStatus
 
@@ -119,8 +121,12 @@ async def list_excursion_options(
     _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ):
     rows = await db.execute(
-        select(Excursion.id, Excursion.title, Excursion.max_participants, Excursion.status)
-        .order_by(Excursion.title, Excursion.id)
+        select(
+            Excursion.id, Excursion.title, Excursion.max_participants, Excursion.status,
+            Organization.name.label("organization_name"),
+        )
+        .join(Organization, Organization.id == Excursion.organization_id)
+        .order_by((Excursion.status == "draft").desc(), Excursion.title, Excursion.id)
     )
     return rows.mappings().all()
 

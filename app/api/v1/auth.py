@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -89,26 +91,23 @@ async def register_organization(data: OrganizationRegister, request: Request, db
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)):
+async def login(
+    request: Request,
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: AsyncSession = Depends(get_db),
+    account_role: Literal["user", "organization"] | None = Form(None),
+):
     identifier = form.username
     password = form.password
 
-    user = (await db.execute(select(User).where(or_(User.email == identifier, User.phone == identifier)))).scalar_one_or_none()
-    if (
-        user
-        and user.is_active
-        and user.deleted_at is None
-        and verify_password(password, user.password_hash)
-    ):
-        return await _create_session_and_tokens(db, request, user_id=user.id, role="user", subject_id=user.id)
+    if account_role != "organization":
+        user = (await db.execute(select(User).where(or_(User.email == identifier, User.phone == identifier)))).scalar_one_or_none()
+        if user and user.is_active and user.deleted_at is None and verify_password(password, user.password_hash):
+            return await _create_session_and_tokens(db, request, user_id=user.id, role="user", subject_id=user.id)
 
-    org = (await db.execute(select(Organization).where(or_(Organization.email == identifier, Organization.phone == identifier)))).scalar_one_or_none()
-    if (
-        org
-        and org.is_active
-        and org.deleted_at is None
-        and verify_password(password, org.password_hash)
-    ):
-        return await _create_session_and_tokens(db, request, organization_id=org.id, role="organization", subject_id=org.id)
+    if account_role != "user":
+        org = (await db.execute(select(Organization).where(or_(Organization.email == identifier, Organization.phone == identifier)))).scalar_one_or_none()
+        if org and org.is_active and org.deleted_at is None and verify_password(password, org.password_hash):
+            return await _create_session_and_tokens(db, request, organization_id=org.id, role="organization", subject_id=org.id)
 
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Неправильные данные для входа")

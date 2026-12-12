@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, update, delete
 from sqlalchemy.exc import IntegrityError
@@ -157,9 +156,12 @@ async def publish_excursion(
     if excursion.status == "published":
         return excursion
 
-    excursion.status = "published"
     if excursion.published_at is None:
-        excursion.published_at = datetime.now(timezone.utc)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Первую публикацию экскурсии подтверждает администратор.",
+        )
+    excursion.status = "published"
 
     await db.commit()
     await db.refresh(excursion)

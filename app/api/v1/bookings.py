@@ -23,7 +23,7 @@ router = APIRouter(prefix="/bookings", tags=["Bookings"])
 
 _NOT_FOUND = HTTPException(status.HTTP_404_NOT_FOUND, "Бронирование не найдено")
 
-_ONE_MINUTE = literal("1 minute", type_=Interval)
+_ONE_MINUTE = literal(timedelta(minutes=1), type_=Interval)
 
 def _dt_utc(d: date, *, end_of_day: bool = False) -> datetime:
     if end_of_day:
@@ -166,6 +166,7 @@ async def list_my_bookings(
         default=None,
         description="Только брони на эту экскурсию",
     ),
+    reviewable: bool = False,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     current_user: User = Depends(get_current_user),
@@ -184,12 +185,19 @@ async def list_my_bookings(
         conditions.append(Booking.session.has(ExcursionSession.starts_at > now))
     elif status_filter == "past":
         conditions.append(Booking.status.in_(("confirmed", "completed")))
-        conditions.append(Booking.session.has(
-            ExcursionSession.starts_at
-            + (Excursion.duration_minutes * _ONE_MINUTE) <= now
-        ))
     elif status_filter == "cancelled":
         conditions.append(Booking.status == "cancelled")
+
+    if status_filter == "past" or reviewable:
+        conditions.append(Booking.session.has(ExcursionSession.excursion.has(
+            ExcursionSession.starts_at + Excursion.duration_minutes * _ONE_MINUTE <= now
+        )))
+    if reviewable:
+        conditions.extend((
+            Booking.status.in_(("confirmed", "completed")),
+            Booking.session.has(ExcursionSession.status != "cancelled"),
+            ~Booking.review.has(),
+        ))
 
     if excursion_id is not None:
         conditions.append(Booking.session.has(
@@ -269,7 +277,6 @@ async def cancel_booking(
         raise HTTPException(status.HTTP_409_CONFLICT,
                             f"Нельзя отменить бронирование в статусе {booking.status}")
 
-    # Блокируем сессию — нужно для возможного «открытия» обратно
     session = await db.scalar(
         select(ExcursionSession)
         .where(ExcursionSession.id == booking.session_id)
