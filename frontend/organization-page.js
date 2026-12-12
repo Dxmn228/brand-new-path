@@ -24,11 +24,12 @@ function setStatus(element, message, error = false) {
 async function request(path, { session, data } = {}) {
     const headers = {};
     if (session) headers.Authorization = 'Bearer ' + session.token;
-    if (data) headers['Content-Type'] = 'application/json';
+    const multipart = data instanceof FormData;
+    if (data && !multipart) headers['Content-Type'] = 'application/json';
     const response = await fetch(path, {
         method: data ? 'POST' : 'GET',
         headers,
-        body: data ? JSON.stringify(data) : undefined,
+        body: multipart ? data : JSON.stringify(data),
         signal: session?.controller.signal,
         cache: 'no-store',
     });
@@ -38,8 +39,9 @@ async function request(path, { session, data } = {}) {
         await checkAuthentication();
         throw new Error('Войдите в аккаунт организации ещё раз.');
     }
-    if (response.status === 422) throw new Error('Проверьте заполненные поля и попробуйте ещё раз.');
     if (response.status < 500 && typeof result?.detail === 'string') throw new Error(result.detail);
+    if (response.status === 413) throw new Error('Загрузка слишком большая. Выберите меньше фотографий.');
+    if (response.status === 422) throw new Error('Проверьте заполненные поля и попробуйте ещё раз.');
     throw new Error('Сервер не смог обработать запрос. Попробуйте ещё раз.');
 }
 
@@ -135,6 +137,43 @@ function updateWorkspace({ status, account }) {
     loadThemes(session);
 }
 
+function setupPhotoPicker(picker) {
+    const input = picker.querySelector('input');
+    const previews = picker.querySelector('.photo-previews');
+    const clear = picker.querySelector('button');
+    function reset() {
+        for (const image of previews.children) URL.revokeObjectURL(image.src);
+        previews.replaceChildren();
+        input.setCustomValidity('');
+        clear.hidden = true;
+    }
+    input.addEventListener('change', () => {
+        reset();
+        const files = Array.from(input.files);
+        clear.hidden = !files.length;
+        if (files.length > 5) input.setCustomValidity('Выберите не больше пяти фотографий.');
+        else if (files.some(file => file.size > 5 * 1024 * 1024)) input.setCustomValidity('Каждая фотография должна быть до 5 МБ.');
+        else if (files.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+            input.setCustomValidity('Выберите файлы JPEG, PNG или WebP.');
+        }
+        if (!input.reportValidity()) return;
+        files.forEach((file, index) => {
+            const image = document.createElement('img');
+            image.alt = (input.multiple && !index ? 'Обложка — ' : '') + file.name;
+            image.src = URL.createObjectURL(file);
+            previews.append(image);
+        });
+    });
+    clear.addEventListener('click', () => {
+        input.value = '';
+        reset();
+        input.focus();
+    });
+    input.form.addEventListener('reset', reset);
+}
+
+document.querySelectorAll('.organization-panel .photo-picker').forEach(setupPhotoPicker);
+
 function handleSubmit(form, pendingMessage, submit) {
     const button = form.querySelector('button[type="submit"]');
     const status = form.querySelector('[role="status"]');
@@ -184,7 +223,14 @@ handleSubmit(guideForm, 'Сохраняем гида…', async (fields, status,
     if (!fullName) throw new Error('Укажите имя гида.');
     await session.guidesReady;
     if (!isCurrent(session)) return;
-    const guide = await request('/organizations/guides', { session, data: { full_name: fullName } });
+    const photo = fields.photo;
+    let data = { full_name: fullName };
+    if (photo.name) {
+        data = new FormData();
+        data.append('full_name', fullName);
+        data.append('photo', photo);
+    }
+    const guide = await request(photo.name ? guideForm.action : '/organizations/guides', { session, data });
     if (!isCurrent(session)) return;
     guideSelect.add(new Option(guide.full_name, guide.id, false, true));
     guideForm.reset();
@@ -194,14 +240,20 @@ handleSubmit(guideForm, 'Сохраняем гида…', async (fields, status,
 
 handleSubmit(excursionForm, 'Отправляем заявку…', async (fields, status, session) => {
     if (!isCurrent(session)) return;
-    const { theme_id: theme, ...data } = fields;
+    const { theme_id: theme, photos, ...data } = fields;
     for (const field of ['title', 'description', 'meeting_point_address']) data[field] = data[field].trim();
     if (!data.title || !data.description || !data.meeting_point_address) {
         throw new Error('Укажите название, описание и адрес встречи.');
     }
     for (const field of ['guide_id', 'duration_minutes', 'max_participants']) data[field] = Number(data[field]);
     data.theme_ids = theme ? [Number(theme)] : [];
-    const record = await request('/organizations/excursions', { session, data });
+    let payload = data;
+    if (photos.name) {
+        payload = new FormData();
+        payload.append('data', JSON.stringify(data));
+        for (const photo of excursionForm.elements.photos.files) payload.append('photos', photo);
+    }
+    const record = await request(photos.name ? excursionForm.action : '/organizations/excursions', { session, data: payload });
     await session.applicationsReady;
     if (!isCurrent(session)) return;
     addApplication(record, true);

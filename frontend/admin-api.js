@@ -8,6 +8,7 @@ export async function adminRequest(path, { method = 'GET', body, signal } = {}) 
         body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (response.status === 204) return null;
+    if (response.ok && response.headers.get('Content-Type')?.startsWith('image/')) return response.blob();
 
     const data = await response.json().catch(() => null);
     if (response.ok && data !== null) return data;
