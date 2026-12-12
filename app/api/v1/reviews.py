@@ -19,7 +19,9 @@ router = APIRouter(tags=["Reviews"])
 
 async def _get_own_review(review_id: int, user: User, db: AsyncSession) -> Review:
     review = await db.scalar(
-        select(Review).where(Review.id == review_id, Review.user_id == user.id)
+        select(Review)
+        .where(Review.id == review_id, Review.user_id == user.id)
+        .with_for_update(of=Review)
     )
     if review is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Отзыв не найден")
@@ -86,6 +88,11 @@ async def update_review(
     db: AsyncSession = Depends(get_db),
 ):
     review = await _get_own_review(review_id, current_user, db)
+    if review.is_hidden:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Администратор скрыл отзыв. Редактирование недоступно.",
+        )
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(review, k, v)
     return await save_review(db, review)
