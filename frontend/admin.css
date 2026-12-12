@@ -86,7 +86,10 @@ input, select { min-height: 2.65rem; }
 textarea { resize: vertical; }
 .excursion-themes { margin: 0; min-inline-size: 0; border: 1px solid var(--line); border-radius: .5rem; }
 .excursion-themes legend { font-size: .88rem; font-weight: 600; }
-#theme-options { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+#theme-options { margin-block: .5rem; }
+#theme-options > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; padding-block: .25rem; border-block-end: 1px solid var(--line); }
+#theme-options button { min-block-size: 3rem; }
+.excursion-themes { scroll-margin-block: 1rem; }
 #theme-options label { display: flex; align-items: center; overflow-wrap: anywhere; cursor: pointer; }
 #theme-options input { flex: none; inline-size: 1.15rem; block-size: 1.15rem; min-height: 0; accent-color: #4f3269; cursor: pointer; }
 #theme-options label, #theme-name, #add-theme, #add-excursion-theme { min-block-size: 3rem; }

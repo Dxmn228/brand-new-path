@@ -87,9 +87,11 @@
                                 <h4 id="edit-excursion-title">Информация об экскурсии</h4>
                                 <form class="admin-form" id="edit-excursion-form" method="post" action="/admin/content/excursions" aria-labelledby="edit-excursion-title" hidden>
                                     <label>Название <input name="title" maxlength="200" required></label>
-                                    <fieldset class="excursion-themes">
+                                    <fieldset class="excursion-themes" tabindex="-1">
                                         <legend>Тематики экскурсии</legend>
+                                        <small>Отметьте нужные тематики и нажмите «Сохранить экскурсию».</small>
                                         <div id="theme-options"></div>
+                                        <p id="theme-edit-status" class="admin-status" role="status"></p>
                                         <button type="button" class="admin-button secondary" id="add-excursion-theme" aria-haspopup="dialog">Создать и выбрать тематику</button>
                                     </fieldset>
                                     <label>Описание <textarea name="description" rows="4" maxlength="10000"></textarea></label>

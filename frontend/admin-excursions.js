@@ -15,6 +15,8 @@ const submit = form.querySelector('button[type="submit"]');
 const cover = form.elements.cover_photo_id;
 const preview = document.querySelector('#excursion-cover-preview');
 const themeOptions = document.querySelector('#theme-options');
+const themeGroup = themeOptions.closest('fieldset');
+const themeEditStatus = document.querySelector('#theme-edit-status');
 const themeStatus = document.querySelector('#theme-status');
 const addTheme = document.querySelector('#add-theme');
 const numericFields = new Set(['duration_minutes', 'guide_id', 'cover_photo_id']);
@@ -58,8 +60,35 @@ function appendTheme(theme, checked) {
     input.checked = checked;
     const label = document.createElement('label');
     label.htmlFor = input.id;
-    label.append(input, theme.name);
-    themeOptions.append(label);
+    const name = document.createElement('span');
+    const rename = actionButton('Переименовать', () => {
+        const fields = document.querySelector('#theme-fields').content.cloneNode(true);
+        fields.querySelector('input').value = name.textContent;
+        fields.querySelector('#theme-hint').textContent =
+            'Новое название сразу появится у всех экскурсий с этой тематикой и в фильтре каталога.';
+        openDialog({
+            title: 'Переименовать тематику',
+            label: 'Сохранить название',
+            content: fields,
+            async action(data) {
+                const saved = await adminRequest('content/themes/' + theme.id, {
+                    method: 'PATCH', body: { name: data.get('name').trim() },
+                });
+                updateName(saved.name);
+            },
+            onSuccess: () => setStatus(themeEditStatus, 'Название «' + name.textContent + '» сохранено.'),
+        });
+    });
+    function updateName(value) {
+        name.textContent = value;
+        rename.setAttribute('aria-label', 'Переименовать тематику «' + value + '»');
+    }
+    rename.setAttribute('aria-haspopup', 'dialog');
+    updateName(theme.name);
+    label.append(input, name);
+    const row = document.createElement('div');
+    row.append(label, rename);
+    themeOptions.append(row);
 }
 
 function createTheme(selectForExcursion) {
@@ -111,7 +140,7 @@ async function showCover() {
     preview.hidden = false;
 }
 
-async function loadDetails(excursionId) {
+async function loadDetails(excursionId, focusThemes) {
     detailRequest?.abort();
     const request = new AbortController();
     detailRequest = request;
@@ -132,6 +161,7 @@ async function loadDetails(excursionId) {
         cover.disabled = !photos.size;
 
         themeOptions.replaceChildren();
+        setStatus(themeEditStatus, '');
         form.reset();
         for (const field of form.querySelectorAll('[name]')) {
             field.value = field === cover ? currentCover?.id ?? '' : excursion[field.name] ?? '';
@@ -142,6 +172,7 @@ async function loadDetails(excursionId) {
         original = new FormData(form);
         showCover();
         form.hidden = false;
+        if (focusThemes) themeGroup.focus();
         setStatus(status, '');
     } catch (error) {
         if (!request.signal.aborted) setStatus(status, error.message, true);
@@ -152,11 +183,11 @@ async function loadDetails(excursionId) {
 
 function openExcursion(excursion, focusTarget) {
     if (submit.disabled) return;
-    if (selected !== excursion) {
+    if (selected !== excursion || (focusTarget === themeGroup && form.hidden)) {
         selected = excursion;
         workspace.hidden = false;
         heading.textContent = excursion.title;
-        loadDetails(excursion.id);
+        loadDetails(excursion.id, focusTarget === themeGroup);
         showExcursionSessions(excursion);
         renderExcursions();
     }
@@ -167,6 +198,8 @@ function renderExcursions() {
     rows.replaceChildren();
     for (const excursion of excursions) {
         const edit = actionButton('Редактировать', () => openExcursion(excursion, heading));
+        const themes = actionButton('Тематики', () => openExcursion(excursion, themeGroup));
+        themes.setAttribute('aria-label', 'Тематики экскурсии «' + excursion.title + '»');
         const sessions = actionButton('Сеансы', () => openExcursion(excursion, sessionsHeading));
         edit.setAttribute('aria-label', 'Редактировать экскурсию «' + excursion.title + '»');
         sessions.setAttribute('aria-label', 'Сеансы экскурсии «' + excursion.title + '»');
@@ -174,7 +207,7 @@ function renderExcursions() {
             excursion.title,
             excursion.organization_name,
             statusLabels[excursion.status] ?? excursion.status,
-            actionGroup(edit, sessions),
+            actionGroup(edit, themes, sessions),
         ]);
         if (excursion === selected) rows.lastElementChild.setAttribute('aria-current', 'true');
     }
