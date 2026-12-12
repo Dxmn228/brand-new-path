@@ -34,6 +34,7 @@ class ReviewRead(BaseModel):
 
 class ReviewBrief(BaseModel):
     id: int
+    is_hidden: bool
     rating: int
     comment: str
     created_at: datetime
@@ -51,6 +52,7 @@ class ExcursionBrief(BaseModel):
 
 class UserReviewRead(BaseModel):
     id: int
+    is_hidden: bool
     booking_id: int
     excursion_id: int
     rating: int

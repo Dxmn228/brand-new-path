@@ -9,6 +9,7 @@ from app.models.review import Review
 from app.models.user import User
 from app.schemas.admin import AdminReviewRead, HideReviewRequest
 from app.schemas.pagination import Page
+from app.services.review_ratings import save_review
 
 router = APIRouter(prefix="/admin/reviews", tags=["Admin: Reviews"])
 
@@ -48,16 +49,14 @@ async def hide_review(
     _admin: User = Depends(get_current_admin), 
     db: AsyncSession = Depends(get_db)
 ):
-    review = await db.get(Review, review_id)
+    review = await db.get(Review, review_id, with_for_update=True)
     if not review:
         raise HTTPException(404, "Отзыв не найден")
     
     review.is_hidden = True
     review.hidden_reason = data.reason
     review.hidden_at = datetime.now(timezone.utc)
-    await db.commit()
-    await db.refresh(review)
-    return review
+    return await save_review(db, review)
 
 @router.patch("/{review_id}/restore", response_model=AdminReviewRead)
 async def restore_review(
@@ -65,13 +64,11 @@ async def restore_review(
     _admin: User = Depends(get_current_admin), 
     db: AsyncSession = Depends(get_db)
 ):
-    review = await db.get(Review, review_id)
+    review = await db.get(Review, review_id, with_for_update=True)
     if not review:
         raise HTTPException(404, "Отзыв не найден")
     
     review.is_hidden = False
     review.hidden_reason = None
     review.hidden_at = None
-    await db.commit()
-    await db.refresh(review)
-    return review
+    return await save_review(db, review)

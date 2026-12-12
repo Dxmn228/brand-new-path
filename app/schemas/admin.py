@@ -5,9 +5,20 @@ from pydantic import BaseModel, EmailStr, Field
 class AdminUserRead(BaseModel):
     id: int
     full_name: str
-    email: EmailStr
+    email: str
     is_active: bool
     is_admin: bool
+    created_at: datetime
+    deleted_at: datetime | None = None
+    model_config = {"from_attributes": True}
+
+
+class AdminOrganizationRead(BaseModel):
+    id: int
+    name: str
+    email: str
+    phone: str
+    is_active: bool
     created_at: datetime
     deleted_at: datetime | None = None
     model_config = {"from_attributes": True}

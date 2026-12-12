@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.session import AsyncSessionLocal
 from app.models.excursion import ExcursionSession
+from app.services.review_ratings import repair_hidden_ratings
 
 logger = logging.getLogger(__name__)
 STATUS_CHECK_INTERVAL_SECONDS = 60
@@ -54,12 +55,24 @@ async def _run_session_status_checks() -> None:
         await asyncio.sleep(delay)
 
 
+async def _repair_review_ratings() -> None:
+    try:
+        async with AsyncSessionLocal.begin() as db:
+            await repair_hidden_ratings(db)
+    except (SQLAlchemyError, OSError):
+        logger.exception("Could not repair ratings for previously hidden reviews")
+
+
 @asynccontextmanager
 async def session_lifespan(_app):
+    repair = asyncio.create_task(_repair_review_ratings())
     task = asyncio.create_task(_run_session_status_checks())
     try:
         yield
     finally:
         task.cancel()
+        repair.cancel()
+        with suppress(asyncio.CancelledError):
+            await repair
         with suppress(asyncio.CancelledError):
             await task
