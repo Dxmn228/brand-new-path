@@ -6,6 +6,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models.booking import Booking
+    from app.models.excursion import Excursion
+    from app.models.user import User
 
 class Review(Base):
     __tablename__ = "reviews"
