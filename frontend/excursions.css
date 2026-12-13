@@ -33,6 +33,44 @@
 
 .database-catalog { display: grid; min-width: 0; gap: clamp(1.5rem, 4vw, 3rem); }
 .catalog-tour h2 a { color: inherit; text-underline-offset: .15em; }
+.account-bookings {
+    min-inline-size: 0;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+.account-bookings[hidden], .account-bookings [hidden], #booking-history-status:empty { display: none; }
+.account-bookings h2 { text-align: start; }
+#booking-history-status { margin: 0; }
+.booking-history-scroll {
+    overflow: auto;
+    max-block-size: 28rem;
+    border: 1px solid #e3dce6;
+    border-radius: .75rem;
+}
+.booking-history-scroll table {
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.booking-history-scroll :is(th, td) {
+    padding: .75rem;
+    text-align: start;
+    vertical-align: top;
+    border-block-end: 1px solid #e3dce6;
+}
+.booking-history-scroll thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: #f3edf6;
+}
+.booking-history-scroll tbody th {
+    min-inline-size: 9rem;
+    background: white;
+}
+.booking-history-scroll tbody tr:last-child > * { border-block-end: 0; }
+.booking-history-scroll a { color: #553773; }
+.booking-history-scroll small { display: block; font-weight: normal; }
+#booking-history-more { justify-self: start; margin: 0; }
 .catalog-tour-heading {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

@@ -1,4 +1,4 @@
-import { clearReviewHistory, formatReviewDate, loadReviewHistory, readPages, request } from './review-history.js';
+import { clearReviewHistory, formatMoscowDate, loadReviewHistory, readPages, request } from './review-history.js';
 
 const status = document.querySelector('#review-status');
 const signIn = document.querySelector('#review-sign-in');
@@ -57,7 +57,7 @@ async function loadReviews(message = '') {
     if (bookings.status === 'fulfilled') {
         for (const item of bookings.value) {
             if (!item.can_review) continue;
-            booking.add(new Option(item.excursion.title + ' · ' + formatReviewDate(item.session.starts_at)
+            booking.add(new Option(item.excursion.title + ' · ' + formatMoscowDate(item.session.starts_at)
                 + ' · № ' + item.id, item.id));
         }
         status.textContent = message || (booking.options.length < 2 ? noBookings : '');
