@@ -126,6 +126,7 @@ ExcursionStatus = Literal["draft", "published", "unpublished", "rejected"]
 
 
 class AdminExcursionUpdate(BaseModel):
+    is_blocked: bool | None = None
     route_url: str | None = Field(default=None, max_length=2048)
     add_place_ids: list[PositiveInt] = Field(default_factory=list, max_length=30)
     remove_place_ids: list[PositiveInt] = Field(default_factory=list, max_length=32767)
@@ -183,6 +184,8 @@ class AdminExcursionOption(BaseModel):
     organization_name: str
     max_participants: int
     status: ExcursionStatus
+    is_blocked: bool
+    organization_is_active: bool
 
 
 class AdminExcursionDetails(BaseModel):
@@ -201,6 +204,7 @@ class AdminExcursionDetails(BaseModel):
     price: Decimal
     guide_id: int
     status: ExcursionStatus
+    is_blocked: bool
     photos: list[ExcursionPhotoRead]
     themes: list[ThemeRead]
     model_config = {"from_attributes": True}
@@ -227,7 +231,8 @@ async def list_excursion_options(
     rows = await db.execute(
         select(
             Excursion.id, Excursion.title, Excursion.max_participants, Excursion.status,
-            Organization.name.label("organization_name"),
+            Excursion.is_blocked, Organization.name.label("organization_name"),
+            (Organization.is_active & Organization.deleted_at.is_(None)).label("organization_is_active"),
         )
         .join(Organization, Organization.id == Excursion.organization_id)
         .order_by((Excursion.status == "draft").desc(), Excursion.title, Excursion.id)
@@ -379,7 +384,7 @@ async def admin_update_excursion(
     )
     if route_changed:
         changes.setdefault("route_url", None)
-    for field in ("price", "guide_id", "status", "duration_minutes"):
+    for field in ("price", "guide_id", "status", "duration_minutes", "is_blocked"):
         if changes.get(field) is None:
             changes.pop(field, None)
 

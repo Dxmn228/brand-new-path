@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Query
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,3 +39,19 @@ async def list_organizations(
         items=organizations, total=total, page=page, page_size=page_size,
         pages=(total + page_size - 1) // page_size,
     )
+
+
+@router.patch("/{organization_id}/{action}", response_model=AdminOrganizationRead)
+async def change_organization_status(
+    organization_id: int,
+    action: Literal["block", "unblock"],
+    _admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    organization = await db.get(Organization, organization_id, with_for_update=True)
+    if organization is None or organization.deleted_at is not None:
+        raise HTTPException(404, "Организация не найдена.")
+    organization.is_active = action == "unblock"
+    await db.commit()
+    await db.refresh(organization)
+    return organization
