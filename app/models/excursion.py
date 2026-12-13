@@ -96,6 +96,7 @@ class Excursion(Base):
     )
 
     status: Mapped[str] = mapped_column(String(12), nullable=False, server_default="draft")
+    is_blocked: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     rejection_reason: Mapped[str | None] = mapped_column(String(1000), deferred=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
