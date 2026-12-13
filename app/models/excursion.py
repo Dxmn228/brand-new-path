@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from sqlalchemy import (
     BigInteger, Integer, LargeBinary, SmallInteger, String, Text, Boolean,
     DateTime, Numeric, ForeignKey, Computed, CheckConstraint, Identity, UniqueConstraint, func, text,
@@ -9,12 +10,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
-from typing import TYPE_CHECKING
-
 if TYPE_CHECKING:
     from app.models.guide import Guide
     from app.models.organization import Organization
     from app.models.theme import Theme
+
 
 class ExcursionPhoto(Base):
     __tablename__ = "excursion_photos"

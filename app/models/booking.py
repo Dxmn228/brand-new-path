@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import UUID
 from sqlalchemy import (
     BigInteger, SmallInteger, String, Text, Numeric, Uuid,
@@ -9,12 +10,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
-from typing import TYPE_CHECKING
-
 if TYPE_CHECKING:
     from app.models.excursion import ExcursionSession
     from app.models.review import Review
-    from app.models.user import Use
+    from app.models.user import User
+
 
 class Booking(Base):
     __tablename__ = "bookings"
