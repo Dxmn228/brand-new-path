@@ -99,6 +99,8 @@ async def login(
 ):
     identifier = form.username
     password = form.password
+    if len(identifier) > 254 or len(password) > 4096:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Неправильные данные для входа")
 
     if account_role != "organization":
         user = (await db.execute(select(User).where(or_(User.email == identifier, User.phone == identifier)))).scalar_one_or_none()
