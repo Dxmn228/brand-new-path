@@ -26,6 +26,7 @@ from app.schemas.excursion import ExcursionPhotoRead, ThemeRead
 from app.schemas.place import PlaceCoordinates, PlaceCreate, PlaceUpdate, PlaceRead
 from app.schemas.guide import GuideRead
 from app.services.photo_uploads import read_photo
+from app.services.place_uniqueness import commit_with_unique_places
 
 router = APIRouter(prefix="/admin/content", tags=["Admin: Content"])
 
@@ -93,7 +94,7 @@ async def create_place(
 ):
     place = Place(**data.model_dump())
     db.add(place)
-    await db.commit()
+    await commit_with_unique_places(db)
     await db.refresh(place)
     return place
 
@@ -108,7 +109,7 @@ async def update_place(
         place.submission_position = None
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(place, k, v)
-    await db.commit()
+    await commit_with_unique_places(db)
     await db.refresh(place)
     return place
 
