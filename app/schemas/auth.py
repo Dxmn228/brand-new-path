@@ -1,7 +1,33 @@
 import re
-from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+from typing import Annotated
+
+from pydantic import BaseModel, EmailStr, Field, ValidatorFunctionWrapHandler, WrapValidator, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 PHONE_PATTERN = re.compile(r"^\+7\d{10}$")
+
+
+def validate_account_email(value: object, validate: ValidatorFunctionWrapHandler) -> str:
+    message = "Укажите один действительный e-mail в формате имя@домен."
+    try:
+        if not isinstance(value, str):
+            raise ValueError
+        email = value.strip(" ")
+        if email.count("@") != 1 or any(
+            character.isspace() or character in "<>" or ord(character) < 32 or ord(character) == 127
+            for character in email
+        ):
+            raise ValueError
+        normalized = validate(email)
+        if len(normalized) > 254:
+            raise ValueError
+        return normalized
+    except ValueError as exc:
+        raise PydanticCustomError("account_email", message) from exc
+
+
+AccountEmail = Annotated[EmailStr, WrapValidator(validate_account_email)]
+
 
 class _PasswordValidatorsMixin(BaseModel):
 
@@ -34,14 +60,14 @@ class _PasswordsMatchMixin(BaseModel):
 
 class UserRegister(_PasswordValidatorsMixin, _PasswordsMatchMixin):
     full_name: str = Field(..., min_length=1, max_length=120)
-    email: EmailStr
+    email: AccountEmail
     phone: str
     password: str
     password_confirm: str
 
 class OrganizationRegister(_PasswordValidatorsMixin, _PasswordsMatchMixin):
     name: str = Field(..., min_length=1, max_length=200)
-    email: EmailStr
+    email: AccountEmail
     phone: str
     description: str = Field(default="", max_length=2000)
     website: str | None = Field(default=None, max_length=500)
@@ -76,7 +102,7 @@ class OrganizationRead (BaseModel):
     model_config = {"from_attributes": True}
 
 class _AccountUpdate(_PasswordValidatorsMixin, _PasswordsMatchMixin):
-    email: EmailStr | None = None
+    email: AccountEmail | None = None
     phone: str | None = None
     password: str | None = None
     password_confirm: str | None = None

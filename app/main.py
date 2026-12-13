@@ -32,11 +32,17 @@ app.include_router(api_router)
 
 @app.exception_handler(RequestValidationError)
 async def handle_request_validation(request: Request, error: RequestValidationError):
-    if request.method == "PATCH" and request.url.path in {"/users/me", "/organizations/me"}:
+    is_profile_change = request.method == "PATCH" and request.url.path in {"/users/me", "/organizations/me"}
+    is_registration = request.method == "POST" and request.url.path in {
+        "/auth/register/user", "/auth/register/organization", "/admin/users/administrators",
+    }
+    if is_profile_change or is_registration:
         details = [
             {key: issue[key] for key in ("loc", "msg", "type")}
             for issue in error.errors()
         ]
+        if len(details) == 1 and details[0]["type"] == "account_email":
+            return JSONResponse(status_code=422, content={"detail": details[0]["msg"]})
         return JSONResponse(status_code=422, content={"detail": details})
     return await request_validation_exception_handler(request, error)
 

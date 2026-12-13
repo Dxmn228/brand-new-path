@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field, model_validator
 
 class AdminUserRead(BaseModel):
     id: int
@@ -27,8 +27,17 @@ class AdminOrganizationRead(BaseModel):
 class AdminUserShort(BaseModel):
     id: int
     full_name: str
-    email: EmailStr
+    email: str | None
+    deleted_at: datetime | None = Field(default=None, exclude=True)
     model_config = {"from_attributes": True}
+
+    @model_validator(mode="after")
+    def hide_deleted_account_details(self) -> "AdminUserShort":
+        if self.deleted_at is not None or self.email == f"deleted-{self.id}@deleted.local":
+            self.full_name = "Удалённый пользователь"
+            self.email = None
+        return self
+
 
 class AdminExcursionShort(BaseModel):
     id: int
