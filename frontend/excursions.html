@@ -60,7 +60,7 @@
     <main class="excursion-catalog">
         <h1 data-reveal="fade">Наши экскурсии</h1>
         <search class="catalog-filters" id="catalog-filters" aria-labelledby="catalog-filters-title" hidden>
-            <h2 id="catalog-filters-title">Фильтры</h2>
+            <h2 id="catalog-filters-title">Фильтры и сортировка</h2>
             <form method="get" action="excursions.html">
                 <fieldset>
                     <legend>Даты сеансов (Москва)</legend>
@@ -95,9 +95,20 @@
                         <option value="5">Только 5 из 5</option>
                     </select>
                 </label>
+                <label for="catalog-sort">Сортировка
+                    <select id="catalog-sort" name="sort_by">
+                        <option value="new">Сначала новые</option>
+                        <option value="price_asc">Сначала дешевле</option>
+                        <option value="price_desc">Сначала дороже</option>
+                        <option value="rating_desc">Сначала с высоким рейтингом</option>
+                        <option value="rating_asc">Сначала с низким рейтингом</option>
+                        <option value="title_asc">По названию от А до Я</option>
+                        <option value="title_desc">По названию от Я до А</option>
+                    </select>
+                </label>
                 <p id="catalog-themes-status" role="status"></p>
                 <div class="catalog-filter-actions">
-                    <button class="quick-buy" type="submit">Применить фильтры</button>
+                    <button class="quick-buy" type="submit">Применить</button>
                     <a href="excursions.html">Сбросить</a>
                 </div>
             </form>

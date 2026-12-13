@@ -19,6 +19,7 @@ export function configureCatalogFilters(section, query) {
         if (!field.name) continue;
         const value = query.get(field.name);
         if (!value) continue;
+        if (field.name === 'sort_by' && !Array.from(field.options).some(option => option.value === value)) continue;
         params.set(field.name, value);
         if (field.name !== 'theme_slugs') field.value = value;
     }
