@@ -32,6 +32,16 @@ class ReviewRead(BaseModel):
     user: ReviewUserShort
     model_config = {"from_attributes": True}
 
+
+class PublicReviewRead(BaseModel):
+    id: int
+    excursion_id: int
+    excursion_title: str
+    author_name: str
+    rating: int
+    comment: str
+
+
 class ReviewBrief(BaseModel):
     id: int
     is_hidden: bool

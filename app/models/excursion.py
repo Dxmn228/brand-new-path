@@ -143,8 +143,8 @@ class RoutePoint(Base):
     position: Mapped[int] = mapped_column(SmallInteger)
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
-    lat: Mapped[Decimal] = mapped_column(Numeric(9, 6))
-    lng: Mapped[Decimal] = mapped_column(Numeric(9, 6))
+    lat: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    lng: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
 
 class ExcursionSession(Base):
     __tablename__ = "excursion_sessions"

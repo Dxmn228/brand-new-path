@@ -379,8 +379,18 @@ async def admin_update_excursion(
                 raise HTTPException(422, "Место не относится к этой экскурсии. Обновите заявку.")
             place.latitude = coordinates.latitude
             place.longitude = coordinates.longitude
-        if (data.status or excursion.status) == "published" and any(p.latitude is None for p in places):
-            raise HTTPException(422, "Перед публикацией укажите координаты каждого места.")
+        if (data.status or excursion.status) == "published":
+            pending_shared_stop = await db.scalar(
+                select(RoutePoint.id).join(Place, Place.id == RoutePoint.place_id)
+                .where(
+                    RoutePoint.excursion_id == excursion_id,
+                    Place.excursion_id.is_distinct_from(excursion_id),
+                    RoutePoint.lat.is_(None),
+                    Place.latitude.is_(None),
+                ).limit(1)
+            )
+            if pending_shared_stop is not None or any(p.latitude is None for p in places):
+                raise HTTPException(422, "Перед публикацией укажите координаты каждого места в разделе «Места».")
         if data.add_place_ids:
             added = await _append_route_places(db, excursion_id, places, data.add_place_ids)
             route_changed = route_changed or added

@@ -315,5 +315,6 @@ async def get_public_excursion(
             address=address, photo_url=photo_url, place_slug=point_slug,
         )
         for point, point_slug, title, address, photo_url, lat, lng in points
+        if (lat is not None and lng is not None) or (point.lat is not None and point.lng is not None)
     ]
     return result
