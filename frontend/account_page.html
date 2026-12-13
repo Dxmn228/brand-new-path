@@ -255,6 +255,12 @@
                         <div id="proposed-places"></div>
                         <button class="quick-buy" id="add-proposed-place" type="button">Добавить место</button>
                     </fieldset>
+                    <fieldset class="organization-wide" id="application-sessions">
+                        <legend>Сеансы экскурсии (необязательно)</legend>
+                        <p>Укажите даты и время по Москве. Запись на сеансы откроется после публикации экскурсии.</p>
+                        <div id="proposed-sessions"></div>
+                        <button class="quick-buy" id="add-proposed-session" type="button">Добавить сеанс</button>
+                    </fieldset>
                     <button class="quick-buy" type="submit">Отправить заявку</button>
                     <p class="organization-wide" role="status"></p>
                 </form>
@@ -267,6 +273,14 @@
     <script src="registration_user.js"></script>
     <script type="module" src="excursion_search.js"></script>
     <script type="module" src="account-page.js"></script>
+    <template id="organization-session-fields">
+        <label>Дата и время начала (Москва)
+            <input type="datetime-local" name="starts_at" required>
+        </label>
+        <label>Количество мест
+            <input type="number" name="seats_total" min="1" max="32767" step="1" required>
+        </label>
+    </template>
     <script type="module" src="organization-page.js"></script>
     <script type="module" src="cart.js"></script>
     <script src="reveal.js"></script>
