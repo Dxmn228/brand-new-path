@@ -33,8 +33,8 @@
             <h2 id="access-title">Вход в панель</h2>
             <p id="access-status" class="admin-status" role="status">Проверяем права доступа…</p>
             <form id="admin-login" class="admin-form login-form" aria-labelledby="access-title" hidden>
-                <label>Email или телефон <input name="identifier" autocomplete="username" required></label>
-                <label>Пароль <input name="password" type="password" autocomplete="current-password" required></label>
+                <label>Email или телефон <input name="identifier" autocomplete="username" maxlength="254" required></label>
+                <label>Пароль <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="4096" required></label>
                 <button class="admin-button" type="submit">Войти</button>
             </form>
             <noscript>Для работы панели включите JavaScript.</noscript>
@@ -104,8 +104,8 @@
                                         <label>Цена, ₽ <input type="number" min="0" max="99999999.99" step="0.01" name="price" required></label>
                                         <label>Длительность, мин <input type="number" min="1" max="2147483647" step="1" name="duration_minutes" required></label>
                                     </div>
-                                    <label>Адрес места встречи <input name="meeting_point_address" required></label>
-                                    <label>Как найти место встречи <textarea name="meeting_point_note" rows="2"></textarea></label>
+                                    <label>Адрес места встречи <input name="meeting_point_address" maxlength="500" required></label>
+                                    <label>Как найти место встречи <textarea name="meeting_point_note" rows="2" maxlength="2000"></textarea></label>
                                     <label>Гид <select name="guide_id" required></select></label>
                                     <fieldset id="route-editor" class="admin-form">
                                         <legend>Места и маршрут</legend>
@@ -180,8 +180,8 @@
                     </div>
                 </section>
                 <template id="session-fields">
-                    <label>Дата и время начала (Москва) <input type="datetime-local" step="1" name="starts_at" required></label>
-                    <label>Всего мест <input type="number" min="1" step="1" name="seats_total" required></label>
+                    <label>Дата и время начала (Москва) <input type="datetime-local" max="9999-12-31T23:59:59" step="1" name="starts_at" required></label>
+                    <label>Всего мест <input type="number" min="1" max="32767" step="1" name="seats_total" required></label>
                 </template>
                 <div class="content-editors">
                     <section class="admin-panel" aria-labelledby="edit-guide-title">
@@ -226,14 +226,14 @@
         <label>Имя и фамилия <input name="full_name" autocomplete="name" maxlength="120" required></label>
         <label>Email <input type="email" name="email" autocomplete="username" maxlength="254" required></label>
         <label>Телефон в формате +79001234567
-            <input type="tel" name="phone" autocomplete="tel" pattern="[+]7[0-9]{10}" required>
+            <input type="tel" name="phone" autocomplete="tel" pattern="[+]7[0-9]{10}" minlength="12" maxlength="12" required>
         </label>
         <label>Пароль
-            <input type="password" name="password" autocomplete="new-password" minlength="8" aria-describedby="admin-password-hint" required>
+            <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" aria-describedby="admin-password-hint" required>
         </label>
         <small id="admin-password-hint">Минимум 8 символов, включая букву и цифру.</small>
         <label>Повторите пароль
-            <input type="password" name="password_confirm" autocomplete="new-password" minlength="8" required>
+            <input type="password" name="password_confirm" autocomplete="new-password" minlength="8" maxlength="72" required>
         </label>
         <button type="button" class="admin-button secondary" aria-pressed="false">Показать пароли</button>
     </template>
@@ -253,13 +253,13 @@
     <template id="place-fields">
         <label>Название <input name="title" maxlength="200" required></label>
         <label>Имя в адресе <input name="slug" maxlength="100" required></label>
-        <label>Описание <textarea name="description" rows="3" required></textarea></label>
-        <label>Адрес места <input name="address" required></label>
+        <label>Описание <textarea name="description" rows="3" maxlength="5000" required></textarea></label>
+        <label>Адрес места <input name="address" maxlength="500" required></label>
         <div class="coordinate-fields">
             <label>Широта <input type="number" name="latitude" min="-90" max="90" step="any" required></label>
             <label>Долгота <input type="number" name="longitude" min="-180" max="180" step="any" required></label>
         </div>
-        <label>Адрес фотографии (необязательно) <input name="photo_url"></label>
+        <label>Адрес фотографии (необязательно) <input name="photo_url" maxlength="2000"></label>
         <label>Связанная экскурсия <select name="excursion_id"></select></label>
     </template>
     <template id="reason-field">

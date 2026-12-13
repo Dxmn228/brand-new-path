@@ -76,19 +76,19 @@
                         <input id="account-edit-email" name="email" type="email" autocomplete="email" maxlength="254" required>
 
                         <label for="account-edit-phone">Телефон</label>
-                        <input id="account-edit-phone" name="phone" type="tel" autocomplete="tel" pattern="[+]7[0-9]{10}" maxlength="12" placeholder="+79001234567" aria-describedby="account-phone-hint" required>
+                        <input id="account-edit-phone" name="phone" type="tel" autocomplete="tel" pattern="[+]7[0-9]{10}" minlength="12" maxlength="12" placeholder="+79001234567" aria-describedby="account-phone-hint" required>
                         <small id="account-phone-hint">Формат номера +79001234567.</small>
 
                         <label for="account-edit-current-password">Текущий пароль</label>
-                        <input id="account-edit-current-password" name="current_password" type="password" autocomplete="current-password" aria-describedby="account-current-password-hint" required>
+                        <input id="account-edit-current-password" name="current_password" type="password" autocomplete="current-password" maxlength="4096" aria-describedby="account-current-password-hint" required>
                         <small id="account-current-password-hint">Подтвердите текущим паролем любое изменение.</small>
 
                         <label for="account-edit-password">Новый пароль (необязательно)</label>
-                        <input id="account-edit-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="account-new-password-hint">
+                        <input id="account-edit-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" aria-describedby="account-new-password-hint">
                         <small id="account-new-password-hint">Минимум 8 символов, включая букву и цифру.</small>
 
                         <label for="account-edit-password-confirm">Повторите новый пароль</label>
-                        <input id="account-edit-password-confirm" name="password_confirm" type="password" autocomplete="new-password">
+                        <input id="account-edit-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72">
 
                         <button class="quick-buy" type="submit">Сохранить изменения</button>
                         <p id="account-edit-status" role="status"></p>
@@ -140,20 +140,20 @@
                     </div>
                     <div class="organization-field">
                         <label for="org-register-phone">Телефон в формате +7XXXXXXXXXX</label>
-                        <input id="org-register-phone" type="tel" name="phone" autocomplete="tel" pattern="\+7[0-9]{10}" required>
+                        <input id="org-register-phone" type="tel" name="phone" autocomplete="tel" pattern="\+7[0-9]{10}" minlength="12" maxlength="12" required>
                     </div>
                     <div class="organization-field">
                         <label for="org-register-password">Пароль</label>
-                        <input id="org-register-password" type="password" name="password" autocomplete="new-password" minlength="8" aria-describedby="organization-password-hint" required>
+                        <input id="org-register-password" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="25" aria-describedby="organization-password-hint" required>
                     </div>
                     <div class="organization-field">
                         <label for="org-register-password-confirm">Повторите пароль</label>
-                        <input id="org-register-password-confirm" type="password" name="password_confirm" autocomplete="new-password" minlength="8" required>
+                        <input id="org-register-password-confirm" type="password" name="password_confirm" autocomplete="new-password" minlength="8" maxlength="25" required>
                     </div>
-                    <p class="organization-wide" id="organization-password-hint">Минимум 8 символов, включая букву и цифру.</p>
+                    <p class="organization-wide" id="organization-password-hint">От 8 до 25 символов, включая букву и цифру.</p>
                     <div class="organization-field organization-wide">
                         <label for="org-register-website">Сайт</label>
-                        <input id="org-register-website" type="url" name="website" autocapitalize="none" spellcheck="false" autocomplete="url" maxlength="500">
+                        <input id="org-register-website" type="url" name="website" autocapitalize="none" spellcheck="false" autocomplete="url" maxlength="255">
                     </div>
                     <div class="organization-field organization-wide">
                         <label for="org-register-description">Описание организации</label>
@@ -255,15 +255,15 @@
                     </div>
                     <div class="organization-field">
                         <label for="org-excursion-duration-minutes">Длительность, мин</label>
-                        <input id="org-excursion-duration-minutes" type="number" name="duration_minutes" min="1" max="2147483647" required>
+                        <input id="org-excursion-duration-minutes" type="number" name="duration_minutes" min="1" max="2147483647" step="1" required>
                     </div>
                     <div class="organization-field">
                         <label for="org-excursion-max-participants">Максимум участников</label>
-                        <input id="org-excursion-max-participants" type="number" name="max_participants" min="1" max="32767" required>
+                        <input id="org-excursion-max-participants" type="number" name="max_participants" min="1" max="32767" step="1" required>
                     </div>
                     <div class="organization-field organization-wide">
                         <label for="org-excursion-meeting-point-address">Адрес встречи</label>
-                        <input id="org-excursion-meeting-point-address" name="meeting_point_address" required>
+                        <input id="org-excursion-meeting-point-address" name="meeting_point_address" maxlength="500" required>
                     </div>
                     <div class="organization-field">
                         <label for="org-excursion-meeting-lat">Широта</label>
@@ -276,7 +276,7 @@
                     <p class="organization-wide" id="organization-coordinates-hint">Укажите координаты места встречи с карты, до шести знаков после запятой.</p>
                     <div class="organization-field organization-wide">
                         <label for="org-excursion-meeting-point-note">Ориентир на месте встречи (необязательно)</label>
-                        <textarea id="org-excursion-meeting-point-note" name="meeting_point_note" rows="2"></textarea>
+                        <textarea id="org-excursion-meeting-point-note" name="meeting_point_note" rows="2" maxlength="2000"></textarea>
                     </div>
                     <fieldset class="organization-wide" id="application-places">
                         <legend>Места экскурсии (необязательно)</legend>
@@ -304,7 +304,7 @@
     <script type="module" src="account-page.js"></script>
     <template id="organization-session-fields">
         <label>Дата и время начала (Москва)
-            <input type="datetime-local" name="starts_at" required>
+            <input type="datetime-local" name="starts_at" max="9999-12-31T23:59" required>
         </label>
         <label>Количество мест
             <input type="number" name="seats_total" min="1" max="32767" step="1" required>
