@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field, PositiveInt, ValidationError, field_validator, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -128,6 +128,7 @@ ExcursionStatus = Literal["draft", "published", "unpublished", "rejected"]
 class AdminExcursionUpdate(BaseModel):
     route_url: str | None = Field(default=None, max_length=2048)
     add_place_ids: list[PositiveInt] = Field(default_factory=list, max_length=30)
+    remove_place_ids: list[PositiveInt] = Field(default_factory=list, max_length=32767)
     place_coordinates: list[PlaceCoordinates] | None = None
     rejection_reason: str | None = Field(default=None, max_length=1000)
     theme_ids: set[PositiveInt] | None = None
@@ -166,6 +167,8 @@ class AdminExcursionUpdate(BaseModel):
 
     @model_validator(mode="after")
     def validate_changes(self) -> "AdminExcursionUpdate":
+        if set(self.add_place_ids).intersection(self.remove_place_ids):
+            raise ValueError("Одно место нельзя одновременно добавить в маршрут и убрать из него.")
         for field in ("title", "meeting_point_address"):
             if field in self.model_fields_set and not (getattr(self, field) or "").strip():
                 raise ValueError("Название и адрес встречи должны содержать текст.")
@@ -338,11 +341,25 @@ async def admin_update_excursion(
         excursion.themes = list(themes)
 
     route_changed = False
-    if data.place_coordinates is not None or data.status == "published" or data.add_place_ids:
+    if data.place_coordinates is not None or data.status == "published" or data.add_place_ids or data.remove_place_ids:
         places = (await db.scalars(
             select(Place).where(Place.excursion_id == excursion_id)
             .order_by(Place.submission_position, Place.id).with_for_update()
         )).all()
+        if data.remove_place_ids:
+            removed = set(data.remove_place_ids)
+            for place in places:
+                if place.id in removed:
+                    place.excursion_id = None
+                    route_changed = True
+            places = [place for place in places if place.id not in removed]
+            deleted = await db.execute(
+                delete(RoutePoint).where(
+                    RoutePoint.excursion_id == excursion_id, RoutePoint.place_id.in_(removed),
+                ).returning(RoutePoint.id)
+            )
+            route_changed = bool(deleted.first()) or route_changed
+
         by_id = {place.id: place for place in places}
         for coordinates in data.place_coordinates or []:
             place = by_id.get(coordinates.id)
@@ -353,10 +370,12 @@ async def admin_update_excursion(
         if (data.status or excursion.status) == "published" and any(p.latitude is None for p in places):
             raise HTTPException(422, "Перед публикацией укажите координаты каждого места.")
         if data.add_place_ids:
-            route_changed = await _append_route_places(db, excursion_id, places, data.add_place_ids)
+            added = await _append_route_places(db, excursion_id, places, data.add_place_ids)
+            route_changed = route_changed or added
 
     changes = data.model_dump(
-        exclude_unset=True, exclude={"cover_url", "cover_photo_id", "theme_ids", "place_coordinates", "add_place_ids"}
+        exclude_unset=True,
+        exclude={"cover_url", "cover_photo_id", "theme_ids", "place_coordinates", "add_place_ids", "remove_place_ids"},
     )
     if route_changed:
         changes.setdefault("route_url", None)
