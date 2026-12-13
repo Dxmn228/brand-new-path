@@ -107,13 +107,18 @@ function renderTour(tour) {
     addTourPhotos(card, tour);
 
     const summary = node('p', '', 'catalog-meta');
-    summary.textContent = [
-        formatPrice(Number(tour.price)), tour.duration_minutes + ' мин',
+    summary.append(
+        node('span', formatPrice(Number(tour.price)), 'catalog-ticket-info'),
+        ' · ',
+        node('span', tour.duration_minutes + ' мин', 'catalog-ticket-info'),
+    );
+    const additionalInfo = [
         tour.guide?.full_name, tour.organization?.name,
         !home && !id && (tour.reviews_count
             ? Number(tour.rating_avg).toLocaleString('ru-RU') + ' из 5'
             : 'Пока без оценки'),
     ].filter(Boolean).join(' · ');
+    if (additionalInfo) summary.append(' · ', additionalInfo);
     card.append(summary);
     if (id && tour.meeting_point_address) {
         card.append(node('p', 'Место встречи — ' + tour.meeting_point_address, 'catalog-meta'));

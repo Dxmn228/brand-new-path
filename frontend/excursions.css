@@ -179,6 +179,11 @@
 #account-edit-status { margin: 0; }
 #account-edit-status:empty { display: none; }
 .catalog-meta { margin: 0; text-align: center; }
+.catalog-ticket-info {
+    display: inline-block;
+    font-size: clamp(1.25rem, 1.125rem + .5vw, 1.5rem);
+    line-height: 1.4;
+}
 .catalog-details { display: grid; gap: 1rem; }
 .catalog-detail { border-top: 1px solid #e3dce6; padding-top: 1rem; scroll-margin-block-start: 1rem; }
 .catalog-detail h3 { margin-top: 0; }
