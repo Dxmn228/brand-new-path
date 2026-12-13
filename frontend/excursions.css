@@ -160,6 +160,24 @@
 .account-summary dt { font-weight: 600; }
 .account-summary dd { margin: 0 0 .75rem; overflow-wrap: anywhere; }
 .account-summary dd:last-child { margin-block-end: 0; }
+.account-editor { inline-size: min(100%, 30rem); }
+.account-editor summary { color: #553773; cursor: pointer; font-weight: 600; }
+.account-edit-form { display: grid; gap: .45rem; margin-block: 1rem; }
+.account-edit-form label { margin-block-start: .35rem; font-weight: 600; }
+.account-edit-form input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    padding: .5rem .75rem;
+    border: 1px solid #897496;
+    border-radius: .5rem;
+    color: inherit;
+    font: inherit;
+}
+.account-edit-form .quick-buy { justify-self: start; margin: .5rem 0 0; }
+#account-edit-status { margin: 0; }
+#account-edit-status:empty { display: none; }
 .catalog-meta { margin: 0; text-align: center; }
 .catalog-details { display: grid; gap: 1rem; }
 .catalog-detail { border-top: 1px solid #e3dce6; padding-top: 1rem; scroll-margin-block-start: 1rem; }

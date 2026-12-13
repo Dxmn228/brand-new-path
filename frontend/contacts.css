@@ -1,0 +1,54 @@
+.contacts-card {
+    min-inline-size: 0;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.contacts-card address {
+    font-style: normal;
+}
+
+.contacts-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    margin: 0;
+}
+
+.contacts-list > div {
+    min-inline-size: 0;
+    padding: 1rem;
+    border: 1px solid #e3dce6;
+    border-radius: .75rem;
+}
+
+.contacts-list dt {
+    font-weight: 600;
+}
+
+.contacts-list dd {
+    margin: .25rem 0 0;
+    overflow-wrap: anywhere;
+}
+
+.contacts-list a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    max-inline-size: 100%;
+    color: #553773;
+    font-size: 1.125rem;
+    text-underline-offset: .18em;
+}
+
+.contacts-list a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+.contacts-response {
+    margin: 0;
+    padding: .75rem 1rem;
+    border-radius: .5rem;
+    background: #f4edf6;
+    color: #4a2e59;
+}
