@@ -52,6 +52,7 @@
                 <a class="guides-button" href="excursions.html">К экскурсиям</a>
                 <a class="guides-button" href="guides.html">Наши гиды</a>
                 <a class="guides-button" href="reviews.html">Отзывы</a>
+                <a class="guides-button" href="contacts.html">Рабочие контакты</a>
                 <a class="cart-link" href="cart.html">Корзина <span class="cart-count" aria-live="polite" aria-atomic="true"><span class="cart-count-label">Билетов в корзине: </span>(<span data-cart-count>0</span>)</span></a>
             </nav>
         </div>
@@ -65,6 +66,34 @@
                     <dt>Электронная почта</dt><dd id="account-email"></dd>
                     <dt>Телефон</dt><dd id="account-phone"></dd>
                 </dl>
+                <details class="account-editor" id="account-editor" hidden>
+                    <summary id="account-editor-title">Изменить данные аккаунта</summary>
+                    <form class="account-edit-form" id="account-edit-form" method="post" aria-labelledby="account-editor-title">
+                        <label for="account-edit-name" id="account-edit-name-label">Имя аккаунта</label>
+                        <input id="account-edit-name" name="name" autocomplete="name" maxlength="120" required>
+
+                        <label for="account-edit-email">Электронная почта</label>
+                        <input id="account-edit-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+
+                        <label for="account-edit-phone">Телефон</label>
+                        <input id="account-edit-phone" name="phone" type="tel" autocomplete="tel" pattern="[+]7[0-9]{10}" maxlength="12" placeholder="+79001234567" aria-describedby="account-phone-hint" required>
+                        <small id="account-phone-hint">Формат номера +79001234567.</small>
+
+                        <label for="account-edit-current-password">Текущий пароль</label>
+                        <input id="account-edit-current-password" name="current_password" type="password" autocomplete="current-password" aria-describedby="account-current-password-hint" required>
+                        <small id="account-current-password-hint">Подтвердите текущим паролем любое изменение.</small>
+
+                        <label for="account-edit-password">Новый пароль (необязательно)</label>
+                        <input id="account-edit-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="account-new-password-hint">
+                        <small id="account-new-password-hint">Минимум 8 символов, включая букву и цифру.</small>
+
+                        <label for="account-edit-password-confirm">Повторите новый пароль</label>
+                        <input id="account-edit-password-confirm" name="password_confirm" type="password" autocomplete="new-password">
+
+                        <button class="quick-buy" type="submit">Сохранить изменения</button>
+                        <p id="account-edit-status" role="status"></p>
+                    </form>
+                </details>
                 <a id="admin-panel-link" class="guides-button" href="admin.html" hidden>Панель администратора</a>
                 <button class="quick-buy" id="account-sign-out" type="button" hidden>Выйти из аккаунта</button>
             </div>
