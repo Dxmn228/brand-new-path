@@ -76,6 +76,13 @@
                         <label for="filter-price-max">До <input id="filter-price-max" name="price_max" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal"></label>
                     </div>
                 </fieldset>
+                <fieldset>
+                    <legend>Продолжительность, мин</legend>
+                    <div class="catalog-filter-range">
+                        <label for="filter-duration-min">От <input id="filter-duration-min" name="duration_min" type="number" min="1" max="2147483647" step="1" inputmode="numeric"></label>
+                        <label for="filter-duration-max">До <input id="filter-duration-max" name="duration_max" type="number" min="1" max="2147483647" step="1" inputmode="numeric"></label>
+                    </div>
+                </fieldset>
                 <label for="filter-theme">Тематика
                     <select id="filter-theme" name="theme_slugs" disabled>
                         <option value="">Все тематики</option>

@@ -28,6 +28,7 @@ export function configureCatalogFilters(section, query) {
     const ranges = [
         [form.elements.date_from, form.elements.date_to, 'Дата окончания должна быть не раньше даты начала.'],
         [form.elements.price_min, form.elements.price_max, 'Цена «до» должна быть не меньше цены «от».'],
+        [form.elements.duration_min, form.elements.duration_max, 'Продолжительность «до» должна быть не меньше продолжительности «от».'],
     ];
     for (const [lower, upper] of ranges) {
         lower.addEventListener('input', () => upper.setCustomValidity(''));
