@@ -84,7 +84,7 @@ jobs:
         run: |
           sleep 120
           for i in $(seq 1 30); do
-            curl -fsS https://brand-path-dolik.msk1.amvera.tech/health && exit 0
+            curl -fsS https://brand-path-dxmn228.msk1.amvera.tech/health && exit 0
             sleep 10
           done
           echo "Сайт не отвечает после деплоя"; exit 1
