@@ -1,3 +1,5 @@
+import { limitSessionStart } from './session-input.js';
+
 const fieldsTemplate = document.querySelector('#organization-session-fields');
 const sessionDate = new Intl.DateTimeFormat('ru-RU', {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Moscow',
@@ -39,6 +41,7 @@ export function setupDraftSessions(form) {
         const remove = button('Убрать сеанс');
         group.className = 'organization-session-fields';
         group.append(node('legend', 'Сеанс'), fieldsTemplate.content.cloneNode(true), remove);
+        limitSessionStart(group.querySelector('[name="starts_at"]'));
         remove.addEventListener('click', () => {
             group.remove();
             add.disabled = false;
@@ -95,6 +98,7 @@ export function createSessionPanel(record, request, isCurrent, onUnpublished) {
     const fields = node('fieldset');
     fields.className = 'organization-session-fields';
     fields.append(node('legend', 'Новый сеанс'), fieldsTemplate.content.cloneNode(true));
+    limitSessionStart(fields.querySelector('[name="starts_at"]'));
     fields.querySelector('[name="seats_total"]').max = record.max_participants;
     const save = button('Добавить сеанс', 'submit');
     const unpublish = button('Снять с публикации');

@@ -1,5 +1,6 @@
 import { adminRequest } from './admin-api.js';
 import { actionButton, appendRow, openDialog, setStatus } from './admin-ui.js';
+import { limitSessionStart, moscowSessionInput } from './session-input.js';
 
 const add = document.querySelector('#add-session');
 const region = document.querySelector('#sessions-region');
@@ -9,23 +10,10 @@ const template = document.querySelector('#session-fields');
 const dialog = document.querySelector('#admin-dialog');
 const timeZone = 'Europe/Moscow';
 const displayDate = new Intl.DateTimeFormat('ru-RU', { timeZone, dateStyle: 'medium', timeStyle: 'short' });
-const fieldDate = new Intl.DateTimeFormat('en-GB', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-});
 const statusText = { open: 'Открыт', closed: 'Закрыт', cancelled: 'Отменён' };
 let sessionRequest;
 let activeExcursion;
 let sessionStatusTimer;
-
-function inputDate(value) {
-    if (globalThis.Temporal) {
-        return Temporal.Instant.from(value).toZonedDateTimeISO(timeZone)
-            .toPlainDateTime().toString({ smallestUnit: 'second' });
-    }
-    const parts = Object.fromEntries(fieldDate.formatToParts(new Date(value)).map(({ type, value }) => [type, value]));
-    return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute + ':' + parts.second;
-}
 
 function showSessionStatus(view, now) {
     const { session, startsAt, spots, label, edit } = view;
@@ -92,10 +80,11 @@ export async function showExcursionSessions(excursion, message = '') {
 function editSession(excursion, session) {
     const fields = template.content.cloneNode(true);
     const start = fields.querySelector('[name="starts_at"]');
+    limitSessionStart(start);
     const capacity = fields.querySelector('[name="seats_total"]');
     capacity.max = Math.max(excursion.max_participants, session?.seats_total ?? 0);
     if (session) {
-        start.value = inputDate(session.starts_at);
+        start.value = moscowSessionInput(session.starts_at);
         capacity.value = session.seats_total;
     } else {
         capacity.value = excursion.max_participants;

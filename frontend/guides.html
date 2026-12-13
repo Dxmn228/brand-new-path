@@ -83,6 +83,7 @@
                 placeholder="Email или номер телефона"
                 class="log_in_email_or_phone_number"
                 autocomplete="username"
+                maxlength="254"
                 required
             >
             <input
@@ -91,6 +92,8 @@
                 placeholder="Пароль"
                 class="log_in_password"
                 autocomplete="current-password"
+                minlength="8"
+                maxlength="4096"
                 required
             >
             <button type="submit" class="log_in_submit">Войти</button>
@@ -118,6 +121,8 @@
                 placeholder="Ваш email"
                 class="registration_email"
                 autocomplete="email"
+                minlength="11"
+                maxlength="25"
                 required
             >
             <input
@@ -139,6 +144,7 @@
                 class="registration_password"
                 autocomplete="new-password"
                 minlength="8"
+                maxlength="25"
                 required
             >
             <input
@@ -148,6 +154,7 @@
                 class="repeat_password"
                 autocomplete="new-password"
                 minlength="8"
+                maxlength="25"
                 required
             >
             <button type="submit" class="registration_submit">Зарегистрироваться</button>

@@ -81,6 +81,25 @@ const loginForm = document.querySelector("#login-form");
 const loginMessage = document.querySelector("#login-message");
 
 if (loginForm && loginMessage) {
+    const { account_role: role, identifier, password: loginPassword } = loginForm.elements;
+
+    function updateLoginLengthLimits() {
+        const personal = role?.value === "user";
+        identifier.minLength = personal ? 11 : 1;
+        identifier.maxLength = personal ? 25 : 254;
+        loginPassword.maxLength = personal ? 25 : 4096;
+        if (personal) {
+            identifier.pattern = String.raw`[^@\s]+@[^@\s]+|[+]7[0-9]{10}`;
+            identifier.title = "Введите e-mail или телефон в формате +79001234567.";
+        } else {
+            identifier.removeAttribute("pattern");
+            identifier.removeAttribute("title");
+        }
+    }
+
+    role?.addEventListener("change", updateLoginLengthLimits);
+    updateLoginLengthLimits();
+
     loginForm.addEventListener("input", () => {
         if (loginMessage.dataset.state === "error") {
             loginMessage.textContent = "";
@@ -92,6 +111,7 @@ if (loginForm && loginMessage) {
         event.preventDefault();
         const submitButton = loginForm.querySelector('button[type="submit"]');
         if (submitButton.disabled) return;
+        if (!loginForm.reportValidity()) return;
 
         const emailOrPhone =
             loginForm.elements.identifier.value.trim();

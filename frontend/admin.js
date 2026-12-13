@@ -135,7 +135,11 @@ function createFilter({ name, label, type, options, maxLength }) {
     } else {
         field = document.createElement('input');
         field.type = type;
-        if (type === 'number') field.min = '1';
+        if (type === 'number') {
+            field.min = '1';
+            field.max = String(Number.MAX_SAFE_INTEGER);
+            field.step = '1';
+        }
         if (maxLength) field.maxLength = maxLength;
     }
     field.name = name;

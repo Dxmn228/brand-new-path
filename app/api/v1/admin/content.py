@@ -138,8 +138,8 @@ class AdminExcursionUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=10000)
     program: str | None = Field(default=None, max_length=10000)
     duration_minutes: int | None = Field(default=None, gt=0, le=2147483647)
-    meeting_point_address: str | None = Field(default=None, min_length=1)
-    meeting_point_note: str | None = None
+    meeting_point_address: str | None = Field(default=None, min_length=1, max_length=500)
+    meeting_point_note: str | None = Field(default=None, max_length=2000)
     price: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
     guide_id: int | None = Field(default=None, gt=0)
     status: ExcursionStatus | None = None

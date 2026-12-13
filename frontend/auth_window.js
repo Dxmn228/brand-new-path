@@ -32,6 +32,7 @@ if (!document.getElementById('user_window')) {
                 class="log_in_password"
                 autocomplete="current-password"
                 minlength="8"
+                maxlength="4096"
                 aria-describedby="login-message"
                 required
             >

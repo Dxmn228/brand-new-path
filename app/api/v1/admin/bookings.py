@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,8 +16,8 @@ router = APIRouter(prefix="/admin/bookings", tags=["Admin: Bookings"])
 
 @router.get("", response_model=Page[AdminBookingRead])
 async def list_bookings(
-    status_filter: str | None = Query(None),
-    order_type: str | None = Query(None, description="quick или cart"),
+    status_filter: Literal["pending", "confirmed", "cancelled", "completed"] | None = Query(None),
+    order_type: Literal["quick", "cart"] | None = Query(None, description="quick или cart"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     _admin: User = Depends(get_current_admin),

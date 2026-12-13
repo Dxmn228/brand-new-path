@@ -15,7 +15,7 @@ router = APIRouter(prefix="/admin/reviews", tags=["Admin: Reviews"])
 
 @router.get("", response_model=Page[AdminReviewRead])
 async def list_reviews(
-    excursion_id: int | None = Query(None),
+    excursion_id: int | None = Query(None, ge=1, le=9007199254740991),
     rating: int | None = Query(None, ge=1, le=5),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
