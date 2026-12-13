@@ -1,21 +1,24 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import ValidationError
-from sqlalchemy import select, update, delete
+from sqlalchemy import select, update, delete, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from app.api.deps import get_current_organization
 from app.db.session import get_db
-from app.models.excursion import Excursion, ExcursionPhoto, ExcursionTheme
+from app.models.excursion import Excursion, ExcursionPhoto, ExcursionSession, ExcursionTheme
 from app.models.guide import Guide
 from app.models.organization import Organization
 from app.models.place import Place
 from app.models.theme import Theme
 from app.services.photo_uploads import MAX_PHOTOS, read_photo
+from app.services.session_scheduling import (
+    commit_session, ensure_future_start, ensure_session_capacity, normalize_session_start,
+)
 from app.schemas.excursion import (
     ExcursionCreate, ExcursionUpdate, ExcursionRead, ExcursionShort,
-    ExcursionPhotoIn, ExcursionPhotoRead,
+    ExcursionPhotoIn, ExcursionPhotoRead, SessionInput,
 )
 
 router = APIRouter(prefix="/organizations/excursions", tags=["Organization: Excursions"])
@@ -27,13 +30,16 @@ async def _get_own_excursion(
     excursion_id: int,
     org: Organization,
     db: AsyncSession,
+    *,
+    lock: bool = False,
 ) -> Excursion:
-    excursion = await db.scalar(
-        select(Excursion).where(
-            Excursion.id == excursion_id,
-            Excursion.organization_id == org.id,
-        )
+    query = select(Excursion).where(
+        Excursion.id == excursion_id,
+        Excursion.organization_id == org.id,
     )
+    if lock:
+        query = query.with_for_update(of=Excursion, key_share=True)
+    excursion = await db.scalar(query)
     if excursion is None:
         raise _NOT_FOUND
     return excursion
@@ -73,6 +79,12 @@ async def _validate_themes(theme_ids: list[int], db: AsyncSession) -> None:
 class OrganizationApplication(ExcursionShort):
     rejection_reason: str | None
     is_blocked: bool
+
+
+class OrganizationSessionRead(SessionInput):
+    id: int
+    status: str
+    model_config = {"from_attributes": True}
 
 
 @router.get("", response_model=list[OrganizationApplication])
@@ -134,10 +146,14 @@ async def _save_excursion(
     await _validate_guide(data.guide_id, current_org.id, db)
     await _validate_themes(data.theme_ids, db)
 
-    payload = data.model_dump(exclude={"theme_ids", "photos", "places"})
+    sessions = [validated_session(item, data.max_participants) for item in data.sessions]
+    if len({session["starts_at"] for session in sessions}) != len(sessions):
+        raise HTTPException(422, "У сеансов экскурсии должно быть разное время начала.")
+    payload = data.model_dump(exclude={"theme_ids", "photos", "places", "sessions"})
     excursion = Excursion(organization_id=current_org.id, **payload)
     db.add(excursion)
     await db.flush()   
+    db.add_all(ExcursionSession(excursion_id=excursion.id, **session) for session in sessions)
 
     for tid in data.theme_ids:
         db.add(ExcursionTheme(excursion_id=excursion.id, theme_id=tid))
@@ -170,6 +186,45 @@ async def _save_excursion(
     await db.commit()
     await db.refresh(excursion)
     return excursion
+
+
+def validated_session(data: SessionInput, maximum: int) -> dict:
+    starts_at = normalize_session_start(data.starts_at)
+    ensure_future_start(starts_at)
+    ensure_session_capacity(data.seats_total, maximum)
+    return {"starts_at": starts_at, "seats_total": data.seats_total, "status": "open"}
+
+
+@router.get("/{excursion_id}/sessions", response_model=list[OrganizationSessionRead])
+async def list_organization_sessions(
+    excursion_id: int,
+    current_org: Organization = Depends(get_current_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    excursion = await _get_own_excursion(excursion_id, current_org, db)
+    return (await db.scalars(
+        select(ExcursionSession)
+        .where(ExcursionSession.excursion_id == excursion.id, ExcursionSession.starts_at > func.now())
+        .order_by(ExcursionSession.starts_at, ExcursionSession.id)
+    )).all()
+
+
+@router.post("/{excursion_id}/sessions", response_model=OrganizationSessionRead, status_code=status.HTTP_201_CREATED)
+async def create_organization_session(
+    excursion_id: int,
+    data: SessionInput,
+    current_org: Organization = Depends(get_current_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    excursion = await _get_own_excursion(excursion_id, current_org, db, lock=True)
+    if excursion.is_blocked or excursion.status != "published":
+        raise HTTPException(409, "Добавить сеанс можно только к опубликованной экскурсии без блокировки.")
+    session = ExcursionSession(
+        excursion_id=excursion.id, **validated_session(data, excursion.max_participants),
+    )
+    db.add(session)
+    await commit_session(db)
+    return session
 
 
 @router.get("/{excursion_id}", response_model=ExcursionRead)
@@ -244,7 +299,7 @@ async def unpublish_excursion(
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
-    excursion = await _get_own_excursion(excursion_id, current_org, db)
+    excursion = await _get_own_excursion(excursion_id, current_org, db, lock=True)
     if excursion.status != "published":
         return excursion
 
