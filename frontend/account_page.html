@@ -146,6 +146,14 @@
                             <label for="org-guide-full-name">Имя гида</label>
                             <input id="org-guide-full-name" name="full_name" maxlength="120" required>
                         </div>
+                        <div class="organization-field">
+                            <label for="org-guide-experience">Стаж работы в годах (необязательно)</label>
+                            <input id="org-guide-experience" name="experience_years" type="number" min="0" max="32767" step="1">
+                        </div>
+                        <div class="organization-field organization-wide">
+                            <label for="org-guide-bio">Описание гида (необязательно)</label>
+                            <textarea id="org-guide-bio" name="bio" rows="4" maxlength="5000"></textarea>
+                        </div>
                         <div class="organization-field organization-wide photo-picker">
                             <label for="org-guide-photo">Фотография гида (необязательно)</label>
                             <small id="guide-photo-hint">JPEG, PNG или WebP до 5 МБ и 20 Мп.</small>
@@ -154,6 +162,26 @@
                             <button type="button" hidden>Убрать фото</button>
                         </div>
                         <button class="quick-buy" type="submit">Сохранить гида</button>
+                        <p class="organization-wide" role="status"></p>
+                    </form>
+                </details>
+
+                <details id="organization-guide-profile" hidden>
+                    <summary id="organization-guide-profile-title">Изменить описание и стаж гида</summary>
+                    <form id="organization-guide-profile-form" method="post" aria-labelledby="organization-guide-profile-title">
+                        <div class="organization-field organization-wide">
+                            <label for="org-guide-profile-id">Гид</label>
+                            <select id="org-guide-profile-id" name="guide_id" required></select>
+                        </div>
+                        <div class="organization-field">
+                            <label for="org-guide-profile-experience">Стаж работы в годах (необязательно)</label>
+                            <input id="org-guide-profile-experience" name="experience_years" type="number" min="0" max="32767" step="1">
+                        </div>
+                        <div class="organization-field organization-wide">
+                            <label for="org-guide-profile-bio">Описание гида (необязательно)</label>
+                            <textarea id="org-guide-profile-bio" name="bio" rows="4" maxlength="5000"></textarea>
+                        </div>
+                        <button class="quick-buy" type="submit">Сохранить изменения</button>
                         <p class="organization-wide" role="status"></p>
                     </form>
                 </details>
