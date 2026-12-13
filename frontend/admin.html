@@ -123,12 +123,13 @@
                                         <a id="route-preview" target="_blank" rel="noopener noreferrer" hidden>Проверить ссылку ↗</a>
                                     </fieldset>
                                     <label for="application-status">Статус заявки</label>
-                                    <select id="application-status" name="status" required>
+                                    <select id="application-status" name="status" aria-describedby="excursion-organization-publication" required>
                                         <option value="draft">На рассмотрении</option>
                                         <option value="published">Опубликована</option>
                                         <option value="rejected">Отклонена</option>
                                         <option value="unpublished">Снята с публикации</option>
                                     </select>
+                                    <small id="excursion-organization-publication" hidden>Организация заблокирована. После разблокировки восстановится прежний статус публикации.</small>
                                     <div class="excursion-block-setting">
                                         <input id="excursion-blocked" type="checkbox" name="is_blocked" aria-describedby="excursion-block-hint">
                                         <label for="excursion-blocked">Заблокировать экскурсию</label>
@@ -204,7 +205,8 @@
                                 <label for="guide-years">Стаж в годах</label>
                                 <input id="guide-years" name="experience_years" type="number" step="1" min="0" max="32767">
                                 <label for="guide-publication">Публикация</label>
-                                <select id="guide-publication" name="is_published"><option value="true">Опубликован</option><option value="false">Скрыт</option></select>
+                                <select id="guide-publication" name="is_published" aria-describedby="guide-organization-publication"><option value="true">Опубликован</option><option value="false">Снят с публикации</option></select>
+                                <small id="guide-organization-publication" hidden>Организация заблокирована. После разблокировки восстановится прежний статус публикации.</small>
                             </div>
                             <button class="admin-button" type="submit">Сохранить гида</button>
                         </form>

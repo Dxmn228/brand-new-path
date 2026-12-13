@@ -25,6 +25,7 @@ const addTheme = document.querySelector('#add-theme');
 const numericFields = new Set(['duration_minutes', 'guide_id', 'cover_photo_id']);
 const statusLabels = { draft: 'На рассмотрении', published: 'Опубликована', unpublished: 'Снята с публикации', rejected: 'Отклонена' };
 const decision = form.elements.status;
+const publicationNotice = document.querySelector('#excursion-organization-publication');
 const blocked = form.elements.is_blocked;
 const reason = form.elements.rejection_reason;
 const reasonError = document.querySelector('#reason-error');
@@ -54,6 +55,10 @@ let listRequest;
 let detailRequest;
 let original;
 let photos;
+
+function effectiveStatus(status, organizationActive) {
+    return status === 'published' && !organizationActive ? 'unpublished' : status;
+}
 
 function appendTheme(theme, checked) {
     const input = document.createElement('input');
@@ -152,10 +157,12 @@ async function loadDetails(excursionId, focusThemes, message = '') {
     addTheme.disabled = true;
     setStatus(status, 'Загружаем экскурсию…');
     try {
-        const { excursion, guides, themes, places, available_places } = await adminRequest('content/excursions/' + excursionId, { signal: request.signal });
+        const { excursion, guides, themes, places, available_places, organization_is_active } = await adminRequest(
+            'content/excursions/' + excursionId, { signal: request.signal },
+        );
         if (request.signal.aborted) return;
         form.elements.guide_id.replaceChildren(...guides.map(guide =>
-            new Option(guide.full_name + (guide.is_published ? '' : ' (скрыт)'), guide.id)
+            new Option(guide.full_name + (guide.is_published && organization_is_active ? '' : ' (снят с публикации)'), guide.id)
         ));
         photos = new Map(excursion.photos.map(photo => [String(photo.id), photo.url]));
         const currentCover = excursion.photos.find(photo => photo.is_cover);
@@ -171,6 +178,9 @@ async function loadDetails(excursionId, focusThemes, message = '') {
             field.value = field === cover ? currentCover?.id ?? '' : excursion[field.name] ?? '';
         }
         blocked.checked = excursion.is_blocked;
+        decision.value = effectiveStatus(excursion.status, organization_is_active);
+        decision.disabled = !organization_is_active;
+        publicationNotice.hidden = organization_is_active;
         const assigned = new Set(excursion.themes.map(theme => theme.id));
         for (const theme of themes) appendTheme(theme, assigned.has(theme.id));
         updateDecision();
@@ -214,7 +224,7 @@ function renderExcursions() {
         appendRow(rows, [
             excursion.title,
             excursion.organization_name,
-            (statusLabels[excursion.status] ?? excursion.status)
+            statusLabels[effectiveStatus(excursion.status, excursion.organization_is_active)]
                 + (excursion.is_blocked ? ' · Заблокирована' : '')
                 + (!excursion.organization_is_active ? ' · Организация заблокирована' : ''),
             actionGroup(edit, themes, sessions),

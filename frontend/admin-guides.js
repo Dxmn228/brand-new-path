@@ -6,6 +6,8 @@ const select = document.querySelector('#admin-guide');
 const form = document.querySelector('#edit-guide-form');
 const message = document.querySelector('#guide-editor-status');
 const preview = document.querySelector('#guide-preview');
+const publication = form.elements.is_published;
+const publicationNotice = document.querySelector('#guide-organization-publication');
 const photo = form.elements.photo;
 const submit = form.querySelector('button');
 let guides = new Map();
@@ -14,7 +16,8 @@ let photoRequest;
 let objectUrl;
 
 function guideLabel(guide) {
-    return guide.full_name + ' · ' + guide.organization_name + ' (#' + guide.id + ')';
+    const status = guide.is_published && guide.organization_is_active ? 'Опубликован' : 'Снят с публикации';
+    return guide.full_name + ' · ' + guide.organization_name + ' · ' + status;
 }
 
 async function showPhoto(guide, file) {
@@ -54,6 +57,9 @@ function showGuide() {
     for (const field of form.querySelectorAll('[name]:not([type=file])')) {
         field.value = guide[field.name] ?? '';
     }
+    publication.value = String(guide.is_published && guide.organization_is_active);
+    publication.disabled = !guide.organization_is_active;
+    publicationNotice.hidden = guide.organization_is_active;
     showPhoto(guide);
 }
 
@@ -96,8 +102,8 @@ form.addEventListener('submit', async event => {
         full_name: fields.full_name.value.trim(),
         bio: fields.bio.value.trim() || null,
         experience_years: fields.experience_years.value === '' ? null : fields.experience_years.valueAsNumber,
-        is_published: fields.is_published.value === 'true',
     };
+    if (!publication.disabled) changes.is_published = publication.value === 'true';
     const file = photo.files[0];
     let body = changes;
     if (file) {
@@ -113,7 +119,9 @@ form.addEventListener('submit', async event => {
         Object.assign(guide, saved);
         select.selectedOptions[0].textContent = guideLabel(guide);
         const option = document.querySelector('#edit-excursion-form select[name=guide_id] option[value="' + guide.id + '"]');
-        if (option) option.textContent = guide.full_name + (guide.is_published ? '' : ' (скрыт)');
+        if (option) {
+            option.textContent = guide.full_name + (guide.is_published && guide.organization_is_active ? '' : ' (снят с публикации)');
+        }
         showGuide();
         setStatus(message, 'Данные гида сохранены.');
     } catch (error) {
