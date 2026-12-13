@@ -1,4 +1,5 @@
 import { clearReviewHistory, formatMoscowDate, loadReviewHistory, readPages, request } from './review-history.js';
+import { refreshPublicReviews } from './public-reviews.js';
 
 const status = document.querySelector('#review-status');
 const signIn = document.querySelector('#review-sign-in');
@@ -74,12 +75,14 @@ async function save(method, path, body, message) {
     status.textContent = 'Сохраняем изменения…';
     try {
         await request(path, token, { method, body });
+        refreshPublicReviews();
         if (token !== activeToken) return;
         await loadReviews(message);
         heading.focus();
     } catch (error) {
         if (token !== activeToken) return;
         if (method === 'PATCH' && error.status === 403) {
+            refreshPublicReviews();
             await loadReviews(error.message);
             if (token === activeToken) heading.focus();
         } else {
@@ -140,3 +143,4 @@ function showForAccount({ status: accountStatus, account }) {
 
 document.addEventListener('account-state', event => showForAccount(event.detail));
 showForAccount(getAccountState());
+refreshPublicReviews();

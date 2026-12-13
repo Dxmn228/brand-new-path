@@ -37,10 +37,12 @@
 }
 .review-secondary[hidden] { display: none; }
 .review-ratings input { accent-color: #553773; }
-#review-list { display: grid; gap: 1rem; padding: 0; margin: 0; list-style: none; }
-#review-list:empty { display: none; }
-#review-list li { display: grid; gap: .5rem; padding-block-start: 1rem; border-block-start: 1px solid #e3dce6; }
-#review-list a { color: #553773; }
+#review-list, .public-review-list { display: grid; gap: 1rem; padding: 0; margin: 0; list-style: none; }
+#review-list:empty, .public-review-list:empty { display: none; }
+#review-list li, .public-review-list li { display: grid; gap: .5rem; padding-block-start: 1rem; border-block-start: 1px solid #e3dce6; }
+#review-list a, .public-review-list a { color: #553773; }
+.public-review-list h3 { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+.public-review-rating { font-weight: 600; }
 .review-comment { white-space: pre-wrap; overflow-wrap: anywhere; }
 #my-reviews[hidden] { display: none; }
 #review-list .review-secondary { justify-self: start; }
