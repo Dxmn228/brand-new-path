@@ -5,9 +5,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.api.v1.shared import visible_excursion_filters
 from app.db.session import get_db
 from app.models.booking import Booking
 from app.models.excursion import Excursion, ExcursionSession
+from app.models.guide import Guide
+from app.models.organization import Organization
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.pagination import Page
@@ -105,14 +108,19 @@ async def list_excursion_reviews(
     page_size: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
-    exists = await db.scalar(select(Excursion.id).where(Excursion.id == excursion_id))
+    exists = await db.scalar(
+        select(Excursion.id)
+        .join(Organization, Excursion.organization_id == Organization.id)
+        .join(Guide, Excursion.guide_id == Guide.id)
+        .where(Excursion.id == excursion_id, *visible_excursion_filters())
+    )
     if exists is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Экскурсия не найдена")
 
     total = await db.scalar(
         select(func.count()).select_from(Review).where(
             Review.excursion_id == excursion_id,
-            Review.is_hidden.is_(False)  # <--- ДОБАВЛЕНО
+            Review.is_hidden.is_(False)  
         )
     ) or 0
 

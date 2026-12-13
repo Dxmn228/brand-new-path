@@ -39,13 +39,17 @@ async def list_my_favorites(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    total = await db.scalar(
-        select(func.count()).select_from(Favorite).where(Favorite.user_id == current_user.id)
-    ) or 0
+    visible_favorites = (
+        select(Favorite)
+        .join(Excursion, Excursion.id == Favorite.excursion_id)
+        .join(Organization, Organization.id == Excursion.organization_id)
+        .join(Guide, Guide.id == Excursion.guide_id)
+        .where(Favorite.user_id == current_user.id, *visible_excursion_filters())
+    )
+    total = await db.scalar(select(func.count()).select_from(visible_favorites.subquery())) or 0
 
     rows = (await db.execute(
-        select(Favorite)
-        .where(Favorite.user_id == current_user.id)
+        visible_favorites
         .order_by(Favorite.created_at.desc(), Favorite.excursion_id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)

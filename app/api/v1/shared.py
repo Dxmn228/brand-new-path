@@ -9,6 +9,7 @@ from app.models.guide import Guide
 def visible_excursion_filters() -> list[ColumnElement[bool]]:
     return [
         Excursion.status == "published",
+        Excursion.is_blocked.is_(False),
         Organization.is_active.is_(True),
         Organization.deleted_at.is_(None),
         Guide.is_published.is_(True),

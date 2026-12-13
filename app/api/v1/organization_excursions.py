@@ -72,6 +72,7 @@ async def _validate_themes(theme_ids: list[int], db: AsyncSession) -> None:
 
 class OrganizationApplication(ExcursionShort):
     rejection_reason: str | None
+    is_blocked: bool
 
 
 @router.get("", response_model=list[OrganizationApplication])
@@ -220,6 +221,8 @@ async def publish_excursion(
     db: AsyncSession = Depends(get_db),
 ):
     excursion = await _get_own_excursion(excursion_id, current_org, db)
+    if excursion.is_blocked:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Экскурсия заблокирована администратором.")
     if excursion.status == "published":
         return excursion
 

@@ -25,7 +25,11 @@ async def list_public_guides(db: AsyncSession = Depends(get_db)):
             Guide.is_published.is_(True),
             Organization.is_active.is_(True),
             Organization.deleted_at.is_(None),
-            exists().where(Excursion.guide_id == Guide.id, Excursion.status == "published"),
+            exists().where(
+                Excursion.guide_id == Guide.id,
+                Excursion.status == "published",
+                Excursion.is_blocked.is_(False),
+            ),
         )
         .order_by(Guide.id)
     )).all()
@@ -81,11 +85,16 @@ async def create_guide(
 async def create_guide_with_photo(
     photo: UploadFile,
     full_name: str = Form(min_length=1, max_length=120, pattern=r"\S"),
+    bio: str | None = Form(default=None, max_length=5000),
+    experience_years: int | None = Form(default=None, ge=0, le=32767),
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
     return await _save_guide(
-        GuideCreate(full_name=full_name.strip()), current_org, db, await read_photo(photo)
+        GuideCreate(
+            full_name=full_name.strip(), bio=bio, experience_years=experience_years,
+        ),
+        current_org, db, await read_photo(photo),
     )
 
 
