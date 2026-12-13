@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [test]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-code:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U test -d test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_SERVER: localhost
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: test
+      SECRET_KEY: ci-only-not-a-real-secret-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt ruff
+      - name: Синтаксис
+        run: python -m compileall -q app alembic
+      - name: Ruff (ошибки синтаксиса и неопределённые имена)
+        run: ruff check --select=E9,F63,F7,F82 app alembic
+      - name: Миграции на чистой БД
+        run: alembic upgrade head
+      - name: Запуск приложения и проверка /health
+        run: |
+          uvicorn app.main:app --port 8000 &
+          for i in $(seq 1 20); do
+            curl -fsS http://localhost:8000/health && exit 0
+            sleep 1
+          done
+          echo "Приложение не поднялось"; exit 1
+      - name: Сборка Docker-образа
+        run: docker build -t brand-new-path-check .
