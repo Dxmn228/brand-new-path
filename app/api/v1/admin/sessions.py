@@ -1,30 +1,28 @@
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_admin
 from app.db.session import get_db
 from app.models.booking import Booking
 from app.models.excursion import Excursion, ExcursionSession
-from app.schemas.excursion import SessionPublic
+from app.schemas.excursion import SessionInput, SessionPublic
+from app.services.session_scheduling import (
+    commit_session, ensure_future_start, ensure_session_capacity, normalize_session_start,
+)
 
 router = APIRouter(
     prefix="/admin/sessions",
     tags=["Admin: Sessions"],
     dependencies=[Depends(get_current_admin)],
 )
-MOSCOW = ZoneInfo("Europe/Moscow")
 
 
-class SessionCreate(BaseModel):
+class SessionCreate(SessionInput):
     excursion_id: int = Field(gt=0)
-    starts_at: datetime
-    seats_total: int = Field(gt=0, le=32767)
 
 
 class SessionUpdate(BaseModel):
@@ -57,38 +55,6 @@ def _session_read(session: ExcursionSession, occupied: int, duration_minutes: in
         seats_left=max(0, session.seats_total - occupied),
         status=status,
     )
-
-
-def _start_time(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        # A datetime-local field submits wall-clock time in Moscow.
-        local = value.replace(tzinfo=MOSCOW)
-        if local.utcoffset() != local.replace(fold=1).utcoffset():
-            raise HTTPException(422, "Укажите время с явным смещением часового пояса.")
-        value = local
-    return value.astimezone(timezone.utc)
-
-
-def _ensure_future(value: datetime) -> None:
-    if value <= datetime.now(timezone.utc):
-        raise HTTPException(422, "Укажите будущую дату начала сеанса.")
-
-
-def _ensure_capacity(seats: int, maximum: int, occupied: int = 0) -> None:
-    if seats > maximum:
-        raise HTTPException(422, f"Максимум мест для этой экскурсии: {maximum}.")
-    if seats < occupied:
-        raise HTTPException(409, f"Уже забронировано мест: {occupied}.")
-
-
-async def _commit_session(db: AsyncSession) -> None:
-    try:
-        await db.commit()
-    except IntegrityError as error:
-        await db.rollback()
-        if getattr(error.orig, "sqlstate", None) == "23505":
-            raise HTTPException(409, "У этой экскурсии уже есть сеанс на указанное время.") from error
-        raise
 
 
 def _occupied_seats():
@@ -125,14 +91,14 @@ async def create_session(data: SessionCreate, db: AsyncSession = Depends(get_db)
     if excursion is None:
         raise HTTPException(404, "Экскурсия не найдена.")
     maximum, duration = excursion
-    starts_at = _start_time(data.starts_at)
-    _ensure_future(starts_at)
-    _ensure_capacity(data.seats_total, maximum)
+    starts_at = normalize_session_start(data.starts_at)
+    ensure_future_start(starts_at)
+    ensure_session_capacity(data.seats_total, maximum)
     session = ExcursionSession(
         excursion_id=data.excursion_id, starts_at=starts_at, seats_total=data.seats_total, status="open",
     )
     db.add(session)
-    await _commit_session(db)
+    await commit_session(db)
     return _session_read(session, 0, duration)
 
 
@@ -151,12 +117,12 @@ async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession 
         raise HTTPException(409, "Сеанс уже начался. Редактирование недоступно.")
     occupied = await db.scalar(select(_occupied_seats()).where(Booking.session_id == session.id))
     if data.starts_at is not None:
-        starts_at = _start_time(data.starts_at)
+        starts_at = normalize_session_start(data.starts_at)
         if starts_at != session.starts_at:
-            _ensure_future(starts_at)
+            ensure_future_start(starts_at)
             session.starts_at = starts_at
     if data.seats_total is not None and data.seats_total != session.seats_total:
-        _ensure_capacity(data.seats_total, maximum, occupied)
+        ensure_session_capacity(data.seats_total, maximum, occupied)
         if session.status == "open" and data.seats_total == occupied:
             session.status = "closed"
         elif (
@@ -167,5 +133,5 @@ async def update_session(session_id: int, data: SessionUpdate, db: AsyncSession 
         session.seats_total = data.seats_total
     if session.status == "open" and session.starts_at <= datetime.now(timezone.utc):
         session.status = "closed"
-    await _commit_session(db)
+    await commit_session(db)
     return _session_read(session, occupied, duration)
