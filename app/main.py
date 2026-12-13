@@ -1,9 +1,11 @@
 from pathlib import Path
 from urllib.parse import urlencode
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import api_router
@@ -26,6 +28,18 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_request_validation(request: Request, error: RequestValidationError):
+    if request.method == "PATCH" and request.url.path in {"/users/me", "/organizations/me"}:
+        details = [
+            {key: issue[key] for key in ("loc", "msg", "type")}
+            for issue in error.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": details})
+    return await request_validation_exception_handler(request, error)
+
 
 @app.get("/health", tags=["Health"])
 async def health_check():

@@ -75,24 +75,34 @@ class OrganizationRead (BaseModel):
 
     model_config = {"from_attributes": True}
 
-class UserUpdate(_PasswordValidatorsMixin, _PasswordsMatchMixin):
-    full_name: str | None = Field(default=None, min_length=1, max_length=120)
+class _AccountUpdate(_PasswordValidatorsMixin, _PasswordsMatchMixin):
     email: EmailStr | None = None
     phone: str | None = None
     password: str | None = None
     password_confirm: str | None = None
-    current_password: str | None = None
+    current_password: str | None = Field(default=None, max_length=4096)
+
+    @field_validator("name", "full_name", mode="before", check_fields=False)
+    @classmethod
+    def strip_account_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("password")
+    @classmethod
+    def check_password_byte_length(cls, value: str | None) -> str | None:
+        if value is not None and len(value.encode("utf-8")) > 72:
+            raise ValueError("Новый пароль должен занимать не больше 72 байт.")
+        return value
 
 
-class OrganizationUpdate(_PasswordValidatorsMixin, _PasswordsMatchMixin):
+class UserUpdate(_AccountUpdate):
+    full_name: str | None = Field(default=None, min_length=1, max_length=120)
+
+
+class OrganizationUpdate(_AccountUpdate):
     name: str | None = Field(default=None, min_length=1, max_length=200)
-    email: EmailStr | None = None
-    phone: str | None = None
     description: str | None = Field(default=None, max_length=2000)
     website: str | None = Field(default=None, max_length=500)
-    password: str | None = None
-    password_confirm: str | None = None
-    current_password: str | None = None
 
 class AccountDeleteRequest(BaseModel):
     password: str
