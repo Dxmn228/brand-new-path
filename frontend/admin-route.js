@@ -13,6 +13,8 @@ let excursion;
 let stops = [];
 let available = [];
 const added = new Set();
+const removed = new Set();
+let originalRoute;
 
 function externalLink(title, href) {
     const link = document.createElement('a');
@@ -39,11 +41,11 @@ function coordinate(row, place, key, labelText, bound) {
     return input;
 }
 
-function createStop(place, index) {
+function createStop(place) {
     const panel = document.createElement('div');
     panel.className = 'admin-form';
     const title = document.createElement('strong');
-    title.textContent = (index + 1) + '. ' + place.title;
+    title.textContent = place.title;
     const search = new URL('https://www.openstreetmap.org/search');
     search.searchParams.set('query', place.address || place.title);
     const row = document.createElement('div');
@@ -52,14 +54,41 @@ function createStop(place, index) {
     const longitude = coordinate(row, place, 'longitude', 'Долгота', 180);
     const marker = externalLink('Проверить точку', search.href);
     latitude.readOnly = longitude.readOnly = place.excursion_id !== excursion.id;
-    panel.append(title, externalLink(place.address || 'Найти адрес', search.href), row, marker);
+    const address = externalLink(place.address || 'Найти адрес', search.href);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'admin-button secondary danger';
+    remove.textContent = 'Убрать из экскурсии';
+    remove.setAttribute('aria-label', 'Убрать из экскурсии: ' + place.title);
+    const stop = { id: place.id, latitude, longitude, marker };
+    remove.addEventListener('click', () => {
+        if (!added.size && !removed.size) originalRoute = route.value;
+        if (added.delete(place.id)) {
+            stops = stops.filter(item => item !== stop);
+            panel.remove();
+            searchField.focus();
+        } else {
+            const undo = removed.delete(place.id);
+            if (!undo) removed.add(place.id);
+            latitude.disabled = longitude.disabled = row.hidden = address.hidden = !undo;
+            remove.textContent = undo ? 'Убрать из экскурсии' : 'Вернуть в экскурсию';
+            remove.setAttribute('aria-label', remove.textContent + ': ' + place.title);
+        }
+        updateRouteAfterPlaceChange();
+        status.textContent = removed.has(place.id)
+            ? 'Место будет убрано после сохранения экскурсии.'
+            : 'Обновлён список мест. Сохраните экскурсию, чтобы применить изменения.';
+    });
+    panel.append(title, address, row, marker, remove);
     places.append(panel);
-    return { id: place.id, latitude, longitude, marker };
+    return stop;
 }
 
 function updateLinks() {
     const points = [];
-    for (const { latitude, longitude, marker } of stops) {
+    const activeStops = stops.filter(stop => !removed.has(stop.id));
+    for (const stop of stops) if (removed.has(stop.id)) stop.marker.hidden = true;
+    for (const { latitude, longitude, marker } of activeStops) {
         latitude.required = decision.value === 'published' || longitude.value !== '' || latitude.defaultValue !== '';
         longitude.required = decision.value === 'published' || latitude.value !== '' || longitude.defaultValue !== '';
         marker.hidden = !latitude.value || !longitude.value || !latitude.validity.valid || !longitude.validity.valid;
@@ -69,7 +98,7 @@ function updateLinks() {
         points.push(point);
     }
     links.replaceChildren();
-    const routes = points.length === stops.length ? routeLinks(points, { ...excursion, route_url: null }) : [];
+    const routes = points.length === activeStops.length ? routeLinks(points, { ...excursion, route_url: null }) : [];
     for (const {title, href} of routes) {
         const link = externalLink(title, href);
         link.className = 'admin-button';
@@ -99,8 +128,10 @@ function filterPlaces() {
 
 export function showRoute(tour, records, candidates) {
     excursion = tour;
+    originalRoute = route.value;
     available = candidates;
     added.clear();
+    removed.clear();
     searchField.value = '';
     status.textContent = '';
     filterPlaces();
@@ -112,7 +143,7 @@ export function showRoute(tour, records, candidates) {
 
 export function changedCoordinates(values, original) {
     return stops.filter(({latitude, longitude}) =>
-        !latitude.readOnly && (values.get(latitude.name) !== original.get(latitude.name) ||
+        !latitude.disabled && !latitude.readOnly && (values.get(latitude.name) !== original.get(latitude.name) ||
         values.get(longitude.name) !== original.get(longitude.name))
     ).map(({id, latitude, longitude}) => ({
         id, latitude: latitude.valueAsNumber, longitude: longitude.valueAsNumber,
@@ -123,17 +154,26 @@ export function addedRoutePlaces() {
     return [...added];
 }
 
+export function removedRoutePlaces() {
+    return [...removed];
+}
+
+function updateRouteAfterPlaceChange() {
+    route.value = added.size || removed.size ? '' : originalRoute;
+    checkUrl();
+    updateLinks();
+    filterPlaces();
+}
+
 searchField.addEventListener('input', filterPlaces);
 option.addEventListener('change', () => { addPlace.disabled = !option.value; });
 addPlace.addEventListener('click', () => {
     const place = available.find(item => String(item.id) === option.value);
     if (!place || added.has(place.id)) return;
+    if (!added.size && !removed.size) originalRoute = route.value;
     added.add(place.id);
-    stops.push(createStop(place, stops.length));
-    route.value = '';
-    checkUrl();
-    updateLinks();
-    filterPlaces();
+    stops.push(createStop(place));
+    updateRouteAfterPlaceChange();
     searchField.focus();
     status.textContent = 'Место «' + place.title + '» добавлено в маршрут. Сохраните экскурсию.';
 });

@@ -2,7 +2,7 @@ import { adminRequest } from './admin-api.js';
 import { actionButton, actionGroup, appendRow, openDialog, setStatus } from './admin-ui.js';
 import { showExcursionSessions } from './admin-sessions.js';
 import { assetUrl } from './catalog-data.js';
-import { showRoute, changedCoordinates, addedRoutePlaces } from './admin-route.js';
+import { showRoute, changedCoordinates, addedRoutePlaces, removedRoutePlaces } from './admin-route.js';
 import { loadPlaces } from './admin-content.js';
 
 const region = document.querySelector('#admin-excursions-region');
@@ -252,7 +252,9 @@ form.addEventListener('submit', async event => {
     const values = new FormData(form);
     const body = {};
     const addedPlaces = addedRoutePlaces();
+    const removedPlaces = removedRoutePlaces();
     if (addedPlaces.length) body.add_place_ids = addedPlaces;
+    if (removedPlaces.length) body.remove_place_ids = removedPlaces;
     const coordinates = changedCoordinates(values, original);
     if (coordinates.length) body.place_coordinates = coordinates;
     const themes = values.getAll('theme_ids');
@@ -274,7 +276,7 @@ form.addEventListener('submit', async event => {
     try {
         await adminRequest('content/excursions/' + selected.id, { method: 'PATCH', body });
         original = values;
-        if (coordinates.length) loadPlaces();
+        if (coordinates.length || removedPlaces.length) loadPlaces();
         if (body.status && body.status !== 'rejected') reason.value = '';
         if (body.title) {
             selected.title = body.title;
@@ -283,7 +285,7 @@ form.addEventListener('submit', async event => {
         if (body.status) selected.status = body.status;
         if (body.title || body.status) renderExcursions();
         if (body.cover_photo_id && cover.options[0]?.value === '') cover.remove(0);
-        if (addedPlaces.length) await loadDetails(selected.id, false, 'Экскурсия сохранена.');
+        if (addedPlaces.length || removedPlaces.length) await loadDetails(selected.id, false, 'Экскурсия сохранена.');
         else setStatus(status, 'Экскурсия сохранена.');
     } catch (error) {
         setStatus(status, error.message, true);
