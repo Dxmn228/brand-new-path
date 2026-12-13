@@ -18,11 +18,11 @@ class PlaceCoordinates(BaseModel):
 class PlaceCreate(BaseModel):
     slug: str = Field(min_length=1, max_length=100)
     title: str = Field(min_length=1, max_length=200)
-    description: str
-    address: str
+    description: str = Field(max_length=5000)
+    address: str = Field(min_length=1, max_length=500)
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
-    photo_url: str = ""
+    photo_url: str = Field(default="", max_length=2000)
     excursion_id: int | None = Field(default=None, gt=0)
 
 
@@ -30,11 +30,11 @@ class PlaceCreate(BaseModel):
 class PlaceUpdate(BaseModel):
     slug: str | None = Field(default=None, min_length=1, max_length=100)
     title: str | None = Field(default=None, min_length=1, max_length=200)
-    description: str | None = None
-    address: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
+    address: str | None = Field(default=None, min_length=1, max_length=500)
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
-    photo_url: str | None = None
+    photo_url: str | None = Field(default=None, max_length=2000)
     excursion_id: int | None = Field(default=None, gt=0)
 
 

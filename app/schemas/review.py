@@ -1,73 +1,146 @@
 from datetime import datetime
-from pydantic import BaseModel, Field
 from decimal import Decimal
+from pydantic import AliasChoices, BaseModel, Field, model_validator
+
+from app.schemas.guide import GuideShort
+from app.schemas.place import PlacePreview, ProposedPlace
 
 
-class ReviewCreate(BaseModel):
-    booking_id: int
-    rating: int = Field(..., ge=1, le=5)
-    comment: str = Field(..., min_length=1, max_length=2000)
-
-
-class ReviewUpdate(BaseModel):
-    rating: int | None = Field(default=None, ge=1, le=5)
-    comment: str | None = Field(default=None, min_length=1, max_length=2000)
-
-
-class ReviewUserShort(BaseModel):
+class ThemeRead(BaseModel):
     id: int
-    full_name: str
+    name: str
+    slug: str
     model_config = {"from_attributes": True}
 
 
-class ReviewRead(BaseModel):
+class OrganizationShort(BaseModel):
     id: int
-    booking_id: int
-    excursion_id: int
+    name: str
+    model_config = {"from_attributes": True}
+
+
+class ExcursionPhotoRead(BaseModel):
+    id: int
+    url: str
+    position: int
+    is_cover: bool
+    model_config = {"from_attributes": True}
+
+
+class ExcursionPhotoIn(BaseModel):
+    url: str = Field(..., min_length=1, max_length=2000)
+    position: int = Field(default=0, ge=0)
+    is_cover: bool = False
+
+
+class SessionInput(BaseModel):
+    starts_at: datetime
+    seats_total: int = Field(gt=0, le=32767)
+
+
+class ExcursionCreate(BaseModel):
+    places: list[ProposedPlace] = Field(default_factory=list, max_length=30)
+    sessions: list[SessionInput] = Field(default_factory=list, max_length=30)
     guide_id: int
-    rating: int
-    comment: str
-    created_at: datetime
-    updated_at: datetime
-    user: ReviewUserShort
-    model_config = {"from_attributes": True}
+    plan_template_id: int | None = None
+    title: str = Field(..., min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=10000)
+    program: str | None = Field(default=None, max_length=10000)
+    price: Decimal = Field(..., ge=0, max_digits=10, decimal_places=2)
+    duration_minutes: int = Field(..., gt=0, le=2147483647)
+    max_participants: int = Field(..., gt=0, le=32767)
+    meeting_point_address: str = Field(..., min_length=1, max_length=500)
+    meeting_point_note: str | None = Field(default=None, max_length=2000)
+    meeting_lat: Decimal = Field(..., ge=-90, le=90, max_digits=9, decimal_places=6)
+    meeting_lng: Decimal = Field(..., ge=-180, le=180, max_digits=9, decimal_places=6)
+    theme_ids: list[int] = Field(default_factory=list)
+    photos: list[ExcursionPhotoIn] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _only_one_cover(self):
+        if sum(1 for p in self.photos if p.is_cover) > 1:
+            raise ValueError("Cover-фото может быть только одно")
+        return self
 
 
-class PublicReviewRead(BaseModel):
-    id: int
-    excursion_id: int
-    excursion_title: str
-    author_name: str
-    rating: int
-    comment: str
+class ExcursionUpdate(BaseModel):
+    guide_id: int | None = None
+    plan_template_id: int | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=10000)
+    program: str | None = Field(default=None, max_length=10000)
+    price: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    duration_minutes: int | None = Field(default=None, gt=0, le=2147483647)
+    max_participants: int | None = Field(default=None, gt=0, le=32767)
+    meeting_point_address: str | None = Field(default=None, min_length=1, max_length=500)
+    meeting_point_note: str | None = Field(default=None, max_length=2000)
+    meeting_lat: Decimal | None = Field(default=None, ge=-90, le=90, max_digits=9, decimal_places=6)
+    meeting_lng: Decimal | None = Field(default=None, ge=-180, le=180, max_digits=9, decimal_places=6)
+    theme_ids: list[int] | None = None
 
 
-class ReviewBrief(BaseModel):
-    id: int
-    is_hidden: bool
-    rating: int
-    comment: str
-    created_at: datetime
-    updated_at: datetime
-    model_config = {"from_attributes": True}
-
-
-class ExcursionBrief(BaseModel):
+class ExcursionShort(BaseModel):
     id: int
     title: str
+    slug: str | None = Field(default=None, validation_alias=AliasChoices("loaded_slug", "slug"))
     price: Decimal
+    duration_minutes: int
+    max_participants: int
+    rating_avg: Decimal
+    reviews_count: int
+    status: str
     cover_url: str | None = None
+    guide: GuideShort
+    organization: OrganizationShort
+    themes: list[ThemeRead] = []
     model_config = {"from_attributes": True}
 
-
-class UserReviewRead(BaseModel):
+class RoutePointRead(BaseModel):
     id: int
-    is_hidden: bool
-    booking_id: int
-    excursion_id: int
-    rating: int
-    comment: str
+    title: str
+    description: str | None
+    latitude: float
+    longitude: float
+    address: str | None = None
+    photo_url: str | None = None
+    place_slug: str | None = None
+
+
+class ExcursionRead(BaseModel):
+    route_url: str | None = None
+    id: int
+    title: str
+    slug: str | None = Field(default=None, validation_alias=AliasChoices("loaded_slug", "slug"))
+    travel_mode: str = Field(default="foot", validation_alias=AliasChoices("loaded_travel_mode", "travel_mode"))
+    description: str | None = None
+    program: str | None = None
+    price: Decimal
+    duration_minutes: int
+    max_participants: int
+    meeting_point_address: str
+    meeting_point_note: str | None = None
+    meeting_lat: Decimal
+    meeting_lng: Decimal
+    rating_avg: Decimal
+    reviews_count: int
+    status: str
+    published_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
-    excursion: ExcursionBrief
+
+    guide: GuideShort
+    organization: OrganizationShort
+    themes: list[ThemeRead] = []
+    photos: list[ExcursionPhotoRead] = []
+    route_points: list[RoutePointRead] = Field(default_factory=list)
+    places: list[PlacePreview] = Field(default_factory=list)
+    cover_url: str | None = None
+
     model_config = {"from_attributes": True}
+
+class SessionPublic(BaseModel):
+    id: int
+    starts_at: datetime
+    seats_total: int
+    seats_left: int
+    status: str
