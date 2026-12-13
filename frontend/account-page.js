@@ -1,5 +1,6 @@
 import './favorites.js';
 import { clearReviewHistory, loadReviewHistory } from './review-history.js';
+import { clearBookingHistory, loadBookingHistory } from './booking-history.js';
 
 const status = document.querySelector('#account-status');
 const signIn = document.querySelector('#account-sign-in');
@@ -21,6 +22,7 @@ async function showAccount({ status: sessionStatus, account }) {
     details.hidden = true;
     if (sessionStatus !== 'signed-in' || displayedToken !== token) {
         clearReviewHistory();
+        clearBookingHistory();
         for (const field of [name, email, phone]) field.textContent = '';
     }
     if (sessionStatus === 'guest') {
@@ -41,7 +43,10 @@ async function showAccount({ status: sessionStatus, account }) {
     const request = new AbortController();
     profileRequest = request;
     const organization = account.role === 'organization';
-    if (!organization) loadReviewHistory(token, request.signal);
+    if (!organization) {
+        loadReviewHistory(token, request.signal);
+        loadBookingHistory(token, request.signal);
+    }
     const endpoint = organization ? '/organizations/me' : '/users/me';
     status.textContent = 'Загружаем данные аккаунта…';
     try {

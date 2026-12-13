@@ -68,6 +68,26 @@
                 <a id="admin-panel-link" class="guides-button" href="admin.html" hidden>Панель администратора</a>
                 <button class="quick-buy" id="account-sign-out" type="button" hidden>Выйти из аккаунта</button>
             </div>
+            <section class="catalog-tour account-bookings" id="account-bookings" aria-labelledby="booking-history-title" hidden>
+                <h2 id="booking-history-title">История бронирований</h2>
+                <p id="booking-history-status" role="status"></p>
+                <div class="booking-history-scroll" id="booking-history-results" role="region" aria-labelledby="booking-history-title" tabindex="0" hidden>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Экскурсия</th>
+                                <th scope="col">Дата сеанса (Москва)</th>
+                                <th scope="col">Билеты</th>
+                                <th scope="col">Статус</th>
+                                <th scope="col">Оплата</th>
+                                <th scope="col">Сумма</th>
+                            </tr>
+                        </thead>
+                        <tbody id="booking-history-rows"></tbody>
+                    </table>
+                </div>
+                <button class="quick-buy" id="booking-history-more" type="button" hidden>Показать ещё</button>
+            </section>
             <section class="catalog-tour account-favorites" aria-labelledby="favorites-title" id="account-favorites" hidden>
                 <h2 id="favorites-title">Избранное</h2>
                 <p id="favorite-status" role="status" tabindex="-1"></p>
