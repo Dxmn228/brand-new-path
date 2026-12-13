@@ -436,8 +436,13 @@ html [data-reveal][data-aos]:focus-within {
     border-radius: 1.25rem;
     font: 1rem/1.5 system-ui, sans-serif;
 }
-.quick-order::backdrop { background: rgb(36 23 48 / 55%); }
-.quick-order h2 { margin: 0; color: #65174d; }
+.quick-order:modal { overscroll-behavior: contain; }
+.quick-order::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(36 23 48 / 55%);
+}
+.quick-order h1 { margin: 0; color: #65174d; font-size: 1.5rem; }
 #quick-order-tour { font-weight: 700; }
 #quick-order-session {
     display: block;

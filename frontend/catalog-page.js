@@ -5,6 +5,7 @@ import { configureCatalogFilters } from './catalog-filters.js';
 import { createFavoriteButton } from './favorites.js';
 import { createGallery } from './tour-gallery.js';
 import { addRouteMap } from './route-map.js';
+import { createQuickOrderButton } from './quick-order.js';
 
 const catalog = document.querySelector('#database-catalog');
 const status = document.querySelector('#catalog-status');
@@ -126,12 +127,13 @@ function renderTour(tour) {
         card.append(copy);
     }
     addRoute(card, tour);
-    const button = node('button', home ? 'Купить в один клик' : 'Добавить в корзину', 'quick-buy');
-    button.type = 'button';
-    card.append(button);
-    if (home) {
-        button.addEventListener('click', () => document.dispatchEvent(new CustomEvent('quick-order', { detail: tour })));
-    } else {
+    const actions = node('div', '', 'catalog-order-actions');
+    actions.append(createQuickOrderButton(tour));
+    card.append(actions);
+    if (!home) {
+        const button = node('button', 'Добавить в корзину', 'quick-buy');
+        button.type = 'button';
+        actions.append(button);
         const orderStatus = node('p', '', 'catalog-order-status');
         orderStatus.setAttribute('role', 'status');
         const signIn = node('button', 'Войти в аккаунт', 'catalog-sign-in');

@@ -354,7 +354,15 @@
     color: inherit;
 }
 
-.catalog-tour .quick-buy {
+.catalog-order-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .75rem;
+    margin-block-start: .625rem;
+}
+.catalog-order-actions .quick-buy {
+    margin: 0;
     font-size: 1.375rem;
     padding: .65rem 1.125rem;
 }

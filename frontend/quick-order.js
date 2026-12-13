@@ -1,13 +1,44 @@
 import { ticketTotal, formatPrice } from './catalog-data.js';
-import { clearDemoOrder, getEligibleOrderSessions, setSessionOptions, submitDemoOrder } from './demo-order.js';
+import { clearDemoOrder, getEligibleOrderSessions, OrderSignInRequiredError, setSessionOptions, submitDemoOrder } from './demo-order.js';
 
-const quickOrder = document.querySelector('.quick-order');
-if (quickOrder) {
+export function createQuickOrderButton(tour) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quick-buy';
+    button.textContent = 'Купить в один клик';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.addEventListener('click', () => openQuickOrder(tour));
+    return button;
+}
+
+function createQuickOrder() {
+    document.body.insertAdjacentHTML('beforeend', `
+        <dialog class="quick-order" aria-labelledby="quick-order-title">
+            <h1 id="quick-order-title">Быстрая покупка</h1>
+            <p id="quick-order-tour"></p>
+            <form id="quick-order-form" action="/bookings/demo-checkout" method="post" aria-labelledby="quick-order-title" hidden>
+                <label for="quick-order-session">Дата и время (Москва)</label>
+                <select id="quick-order-session" name="session_id" required></select>
+                <label for="quick-order-quantity">Количество билетов</label>
+                <input id="quick-order-quantity" name="seats" type="number" min="1" max="99" step="1" value="1" required>
+                <p>Итого <output id="quick-order-total" for="quick-order-quantity"></output></p>
+                <p>Учебная оплата без списания денег.</p>
+                <button type="submit" class="quick-buy">Оплатить учебный заказ</button>
+            </form>
+            <p id="quick-order-status" role="status"></p>
+            <form method="dialog">
+                <button type="button" class="quick-order-close" data-quick-order-sign-in hidden>Войти в аккаунт</button>
+                <button type="submit" class="quick-order-close" autofocus>Закрыть</button>
+            </form>
+        </dialog>
+    `);
+    const quickOrder = document.querySelector('.quick-order');
     const form = quickOrder.querySelector('#quick-order-form');
     const quantity = quickOrder.querySelector('#quick-order-quantity');
     const session = quickOrder.querySelector('#quick-order-session');
     const submit = form.querySelector('button[type="submit"]');
-    const close = quickOrder.querySelector('.quick-order-close');
+    const close = quickOrder.querySelector('button[autofocus]');
+    const signIn = quickOrder.querySelector('[data-quick-order-sign-in]');
     const total = quickOrder.querySelector('#quick-order-total');
     const status = quickOrder.querySelector('#quick-order-status');
     let selectedTour;
@@ -21,14 +52,15 @@ if (quickOrder) {
             : '—';
     }
 
-    document.addEventListener('quick-order', async event => {
+    async function open(tour) {
         if (quickOrder.open) return;
         const request = ++opening;
-        selectedTour = event.detail;
+        selectedTour = tour;
         quickOrder.querySelector('#quick-order-tour').textContent = selectedTour.title;
         quantity.value = '1';
         status.textContent = 'Проверяем возможность заказа…';
         form.hidden = true;
+        signIn.hidden = true;
         session.replaceChildren();
         updateQuickOrderTotal();
         quickOrder.showModal();
@@ -42,8 +74,22 @@ if (quickOrder) {
             form.hidden = false;
             session.focus();
         } catch (error) {
-            if (quickOrder.open && request === opening) status.textContent = error.message;
+            if (quickOrder.open && request === opening) showError(error);
         }
+    }
+
+    function showError(error) {
+        status.textContent = error.message;
+        if (error instanceof OrderSignInRequiredError) {
+            form.hidden = true;
+            signIn.hidden = false;
+        }
+    }
+
+    signIn.addEventListener('click', () => {
+        quickOrder.close();
+        open_user_window();
+        document.querySelector('#login-form [name="identifier"]')?.focus();
     });
     quantity.addEventListener('input', () => {
         updateQuickOrderTotal();
@@ -70,11 +116,14 @@ if (quickOrder) {
                 + ' сохранён. Сумма — ' + formatPrice(order.total_price) + '.';
             form.hidden = true;
         } catch (error) {
-            status.textContent = error.message;
+            showError(error);
         } finally {
             saving = false;
             submit.disabled = close.disabled = session.disabled = quantity.disabled = false;
-            (form.hidden ? close : submit).focus();
+            (form.hidden ? (signIn.hidden ? close : signIn) : submit).focus();
         }
     });
+    return open;
 }
+
+const openQuickOrder = createQuickOrder();

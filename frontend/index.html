@@ -68,30 +68,12 @@
             <div id="database-catalog" class="database-catalog" data-mode="home"></div>
         </section>
     </main>
-    <dialog class="quick-order" aria-labelledby="quick-order-title">
-        <h2 id="quick-order-title">Быстрая покупка</h2>
-        <p id="quick-order-tour"></p>
-        <form id="quick-order-form" action="/bookings/demo-checkout" method="post" aria-labelledby="quick-order-title" hidden>
-            <label for="quick-order-session">Дата и время (Москва)</label>
-            <select id="quick-order-session" name="session_id" required></select>
-            <label for="quick-order-quantity">Количество билетов</label>
-            <input id="quick-order-quantity" name="seats" type="number" min="1" max="99" step="1" value="1" required>
-            <p>Итого <output id="quick-order-total" for="quick-order-quantity"></output></p>
-            <p>Учебная оплата без списания денег.</p>
-            <button type="submit" class="quick-buy">Оплатить учебный заказ</button>
-        </form>
-        <p id="quick-order-status" role="status"></p>
-        <form method="dialog">
-            <button type="submit" class="quick-order-close">Закрыть</button>
-        </form>
-    </dialog>
     <script src="auth_window.js"></script>
     <script src="registration_api.js"></script>
     <script type="module" src="excursion_search.js"></script>
     <script src="enter_user.js"></script>
     <script src="registration_user.js"></script>
     <script type="module" src="cart.js"></script>
-    <script type="module" src="quick-order.js"></script>
     <script type="module" src="catalog-page.js"></script>
     <script src="reveal.js"></script>
 </body>
