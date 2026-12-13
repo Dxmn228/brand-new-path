@@ -129,6 +129,11 @@
                                         <option value="rejected">Отклонена</option>
                                         <option value="unpublished">Снята с публикации</option>
                                     </select>
+                                    <div class="excursion-block-setting">
+                                        <input id="excursion-blocked" type="checkbox" name="is_blocked" aria-describedby="excursion-block-hint">
+                                        <label for="excursion-blocked">Заблокировать экскурсию</label>
+                                    </div>
+                                    <small id="excursion-block-hint">Блокировка скрывает экскурсию и останавливает новые бронирования. Чтобы снять блокировку, уберите отметку и сохраните.</small>
                                     <div class="admin-form" id="rejection-fields" hidden>
                                         <label for="rejection-reason">Причина отклонения для организации (обязательно)</label>
                                         <textarea id="rejection-reason" name="rejection_reason" rows="3" maxlength="1000" disabled></textarea>

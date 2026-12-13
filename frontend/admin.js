@@ -42,7 +42,7 @@ const sections = {
     },
     organizations: {
         title: 'Организации',
-        columns: ['Организация', 'Телефон', 'Статус', 'Регистрация'],
+        columns: ['Организация', 'Телефон', 'Статус', 'Регистрация', 'Действия'],
         filters: [{ name: 'q', label: 'Название или email', type: 'search', maxLength: 254 }],
         row(organization) {
             const state = organization.deleted_at ? 'Удалена' : organization.is_active ? 'Активна' : 'Заблокирована';
@@ -51,6 +51,11 @@ const sections = {
                 organization.phone,
                 detailCell('', state, 'status-label'),
                 formatDate(organization.created_at),
+                organization.deleted_at ? '—' : actionButton(
+                    organization.is_active ? 'Заблокировать' : 'Разблокировать',
+                    () => confirmOrganizationStatus(organization),
+                    organization.is_active,
+                ),
             ];
         },
     },
@@ -219,6 +224,28 @@ function confirmPromotion(user) {
             if (section !== 'users') return;
             recordsTitle.focus();
             await loadRecords('Пользователь назначен администратором.');
+        },
+    });
+}
+
+function confirmOrganizationStatus(organization) {
+    const blocking = organization.is_active;
+    const verb = blocking ? 'Заблокировать' : 'Разблокировать';
+    const consequence = blocking
+        ? 'Организация потеряет доступ к кабинету. Её экскурсии и гиды будут скрыты, а новое бронирование станет недоступно.'
+        : 'Доступ к кабинету и видимость опубликованных экскурсий восстановятся. Отдельно заблокированные экскурсии останутся скрыты.';
+    openDialog({
+        title: verb + ' организацию?',
+        label: verb,
+        content: '«' + organization.name + '». ' + consequence,
+        danger: blocking,
+        async action() {
+            await adminRequest('organizations/' + organization.id + (blocking ? '/block' : '/unblock'), { method: 'PATCH' });
+        },
+        async onSuccess() {
+            if (section !== 'organizations') return;
+            recordsTitle.focus();
+            await loadRecords(blocking ? 'Организация заблокирована.' : 'Организация разблокирована.');
         },
     });
 }

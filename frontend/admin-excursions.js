@@ -25,6 +25,7 @@ const addTheme = document.querySelector('#add-theme');
 const numericFields = new Set(['duration_minutes', 'guide_id', 'cover_photo_id']);
 const statusLabels = { draft: 'На рассмотрении', published: 'Опубликована', unpublished: 'Снята с публикации', rejected: 'Отклонена' };
 const decision = form.elements.status;
+const blocked = form.elements.is_blocked;
 const reason = form.elements.rejection_reason;
 const reasonError = document.querySelector('#reason-error');
 
@@ -166,9 +167,10 @@ async function loadDetails(excursionId, focusThemes, message = '') {
         themeOptions.replaceChildren();
         setStatus(themeEditStatus, '');
         form.reset();
-        for (const field of form.querySelectorAll('[name]:not([name^="point_"])')) {
+        for (const field of form.querySelectorAll('[name]:not([name^="point_"]):not([name="is_blocked"])')) {
             field.value = field === cover ? currentCover?.id ?? '' : excursion[field.name] ?? '';
         }
+        blocked.checked = excursion.is_blocked;
         const assigned = new Set(excursion.themes.map(theme => theme.id));
         for (const theme of themes) appendTheme(theme, assigned.has(theme.id));
         updateDecision();
@@ -212,7 +214,9 @@ function renderExcursions() {
         appendRow(rows, [
             excursion.title,
             excursion.organization_name,
-            statusLabels[excursion.status] ?? excursion.status,
+            (statusLabels[excursion.status] ?? excursion.status)
+                + (excursion.is_blocked ? ' · Заблокирована' : '')
+                + (!excursion.organization_is_active ? ' · Организация заблокирована' : ''),
             actionGroup(edit, themes, sessions),
         ]);
         if (excursion === selected) rows.lastElementChild.setAttribute('aria-current', 'true');
@@ -251,6 +255,7 @@ form.addEventListener('submit', async event => {
     if (submit.disabled) return;
     const values = new FormData(form);
     const body = {};
+    if (values.has('is_blocked') !== original.has('is_blocked')) body.is_blocked = blocked.checked;
     const addedPlaces = addedRoutePlaces();
     const removedPlaces = removedRoutePlaces();
     if (addedPlaces.length) body.add_place_ids = addedPlaces;
@@ -262,7 +267,7 @@ form.addEventListener('submit', async event => {
         body.theme_ids = themes.map(Number);
     }
     for (const [field, value] of values) {
-        if (field.startsWith('point_')) continue;
+        if (field.startsWith('point_') || field === 'is_blocked') continue;
         if (field === 'theme_ids' || value === original.get(field) || (field === 'cover_photo_id' && !value)) continue;
         body[field] = numericFields.has(field) ? Number(value) : value.trim() || null;
     }
@@ -283,7 +288,8 @@ form.addEventListener('submit', async event => {
             heading.textContent = body.title;
         }
         if (body.status) selected.status = body.status;
-        if (body.title || body.status) renderExcursions();
+        if ('is_blocked' in body) selected.is_blocked = body.is_blocked;
+        if (body.title || body.status || 'is_blocked' in body) renderExcursions();
         if (body.cover_photo_id && cover.options[0]?.value === '') cover.remove(0);
         if (addedPlaces.length || removedPlaces.length) await loadDetails(selected.id, false, 'Экскурсия сохранена.');
         else setStatus(status, 'Экскурсия сохранена.');

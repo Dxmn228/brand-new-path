@@ -83,7 +83,7 @@
     overflow-wrap: anywhere;
 }
 .organization-applications li[data-status="published"] { background: #ecf8f1; border-color: #25744c; }
-.organization-applications li[data-status="rejected"] { background: #fff1f3; border-color: #a12643; }
+.organization-applications li:is([data-status="rejected"], [data-status="blocked"]) { background: #fff1f3; border-color: #a12643; }
 .organization-applications li p { margin: .25rem 0 0; white-space: pre-wrap; }
 
 .photo-picker { min-inline-size: 0; }

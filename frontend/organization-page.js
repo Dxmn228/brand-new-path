@@ -2,6 +2,10 @@ const registration = document.querySelector('#organization-registration');
 const registerForm = document.querySelector('#organization-register-form');
 const workspace = document.querySelector('#organization-workspace');
 const guideForm = document.querySelector('#organization-guide-form');
+const guideEditor = document.querySelector('#organization-guide-profile');
+const profileForm = document.querySelector('#organization-guide-profile-form');
+const profileGuide = profileForm.elements.guide_id;
+const guidesById = new Map();
 const excursionForm = document.querySelector('#organization-excursion-form');
 const guideSelect = excursionForm.elements.guide_id;
 const themeSelect = excursionForm.elements.theme_id;
@@ -22,13 +26,13 @@ function setStatus(element, message, error = false) {
     element.dataset.error = String(error);
 }
 
-async function request(path, { session, data } = {}) {
+async function request(path, { session, data, method = data ? 'POST' : 'GET' } = {}) {
     const headers = {};
     if (session) headers.Authorization = 'Bearer ' + session.token;
     const multipart = data instanceof FormData;
     if (data && !multipart) headers['Content-Type'] = 'application/json';
     const response = await fetch(path, {
-        method: data ? 'POST' : 'GET',
+        method,
         headers,
         body: multipart ? data : JSON.stringify(data),
         signal: session?.controller.signal,
@@ -65,9 +69,11 @@ function addApplication(record, prepend = false) {
     const row = document.createElement('li');
     const title = document.createElement('strong');
     title.textContent = record.title;
-    row.dataset.status = record.status;
+    row.dataset.status = record.is_blocked ? 'blocked' : record.status;
     const decision = document.createElement('p');
-    decision.textContent = statusLabels[record.status] ?? record.status;
+    decision.textContent = record.is_blocked
+        ? 'Экскурсия заблокирована администратором.'
+        : statusLabels[record.status] ?? record.status;
     row.append(title, decision);
     if (record.status === 'rejected' && record.rejection_reason) {
         const explanation = document.createElement('p');
@@ -83,8 +89,8 @@ async function loadApplications(session, refresh = false) {
     try {
         const records = await request('/organizations/excursions', { session });
         if (!isCurrent(session)) return;
-        const signature = JSON.stringify(records.map(({id, title, status, rejection_reason}) =>
-            [id, title, status, rejection_reason]));
+        const signature = JSON.stringify(records.map(({id, title, status, rejection_reason, is_blocked}) =>
+            [id, title, status, rejection_reason, is_blocked]));
         if (signature !== session.signature) {
             applications.replaceChildren();
             for (const record of records) addApplication(record);
@@ -110,15 +116,29 @@ document.addEventListener('visibilitychange', refreshApplications);
 async function loadGuides(session) {
     setStatus(guideStatus, 'Загружаем гидов…');
     try {
-        const guides = await request('/organizations/guides?published_only=true', { session });
+        const guides = await request('/organizations/guides', { session });
         if (!isCurrent(session)) return;
-        guideSelect.append(...guides.map(guide => new Option(guide.full_name, guide.id)));
-        setStatus(guideStatus, guides.length ? '' : 'Добавьте гида, чтобы отправить заявку.');
+        for (const guide of guides) addGuideOption(guide);
+        setStatus(guideStatus, guideSelect.options.length > 1 ? '' : 'Нужен опубликованный гид для заявки.');
         if (!guides.length) document.querySelector('#organization-guide').open = true;
     } catch {
         if (isCurrent(session)) setStatus(guideStatus, 'Не удалось загрузить список гидов. Обновите страницу для повторной попытки.', true);
     }
 }
+
+function addGuideOption(guide, selected = false) {
+    guidesById.set(String(guide.id), guide);
+    profileGuide.add(new Option(guide.full_name, guide.id));
+    guideEditor.hidden = false;
+    if (guide.is_published) guideSelect.add(new Option(guide.full_name, guide.id, false, selected));
+}
+
+profileGuide.addEventListener('change', () => {
+    const guide = guidesById.get(profileGuide.value);
+    profileForm.elements.bio.value = guide?.bio ?? '';
+    profileForm.elements.experience_years.value = guide?.experience_years ?? '';
+    setStatus(profileForm.querySelector('[role="status"]'), '');
+});
 
 async function loadThemes(session) {
     try {
@@ -146,12 +166,16 @@ function updateWorkspace({ status, account }) {
     organizationSession?.controller.abort();
     organizationSession = null;
     workspace.hidden = !token;
-    for (const form of [guideForm, excursionForm]) {
+    for (const form of [guideForm, profileForm, excursionForm]) {
         form.reset();
         setStatus(form.querySelector('[role="status"]'), '');
     }
     applications.replaceChildren();
     guideSelect.replaceChildren(new Option('Выберите гида', ''));
+    profileGuide.replaceChildren(new Option('Выберите гида', ''));
+    guidesById.clear();
+    guideEditor.hidden = true;
+    guideEditor.open = false;
     themeSelect.replaceChildren(new Option('Без тематики', ''));
     setStatus(themeStatus, '');
     if (!token) return;
@@ -254,18 +278,37 @@ handleSubmit(guideForm, 'Сохраняем гида…', async (fields, status,
     await session.guidesReady;
     if (!isCurrent(session)) return;
     const photo = fields.photo;
-    let data = { full_name: fullName };
+    const profile = { full_name: fullName };
+    const bio = fields.bio.trim();
+    if (bio) profile.bio = bio;
+    if (fields.experience_years !== '') profile.experience_years = Number(fields.experience_years);
+    let data = profile;
     if (photo.name) {
         data = new FormData();
-        data.append('full_name', fullName);
+        for (const [key, value] of Object.entries(profile)) data.append(key, value);
         data.append('photo', photo);
     }
     const guide = await request(photo.name ? guideForm.action : '/organizations/guides', { session, data });
     if (!isCurrent(session)) return;
-    guideSelect.add(new Option(guide.full_name, guide.id, false, true));
+    addGuideOption(guide, true);
     guideForm.reset();
     setStatus(guideStatus, '');
     setStatus(status, 'Гид добавлен и выбран для новой заявки.');
+});
+
+handleSubmit(profileForm, 'Сохраняем изменения…', async (fields, status, session) => {
+    if (!isCurrent(session) || !guidesById.has(fields.guide_id)) return;
+    const updated = await request('/organizations/guides/' + fields.guide_id, {
+        session,
+        method: 'PATCH',
+        data: {
+            bio: fields.bio.trim() || null,
+            experience_years: fields.experience_years === '' ? null : Number(fields.experience_years),
+        },
+    });
+    if (!isCurrent(session)) return;
+    guidesById.set(String(updated.id), updated);
+    if (profileGuide.value === fields.guide_id) setStatus(status, 'Профиль гида сохранён.');
 });
 
 const proposedPlaces = document.querySelector('#proposed-places');

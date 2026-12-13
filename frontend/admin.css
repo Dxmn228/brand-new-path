@@ -92,6 +92,8 @@ a { color: inherit; }
 .admin-form { gap: .75rem; }
 .admin-form label, .admin-filters label { font-size: .88rem; font-weight: 600; }
 .admin-form > button { justify-self: start; }
+.excursion-block-setting { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.excursion-block-setting input { min-height: 0; inline-size: 1.15rem; block-size: 1.15rem; accent-color: var(--plum); }
 input, select, textarea { max-width: 100%; min-width: 0; border: 1px solid #d5ccdf; border-radius: .5rem; background: #fff; color: inherit; padding: .55rem .65rem; font: inherit; }
 input, select { min-height: 2.65rem; }
 textarea { resize: vertical; }
