@@ -74,7 +74,7 @@
 }
 
 .organization-applications { padding: 0; list-style: none; }
-.organization-applications li {
+.organization-applications > li {
     margin-block: .75rem;
     padding: .9rem 1rem;
     border-radius: .6rem;
@@ -82,19 +82,30 @@
     background: #f5f1fa;
     overflow-wrap: anywhere;
 }
-.organization-applications li[data-status="published"] { background: #ecf8f1; border-color: #25744c; }
-.organization-applications li:is([data-status="rejected"], [data-status="blocked"]) { background: #fff1f3; border-color: #a12643; }
+.organization-applications > li[data-status="published"] { background: #ecf8f1; border-color: #25744c; }
+.organization-applications > li:is([data-status="rejected"], [data-status="blocked"]) { background: #fff1f3; border-color: #a12643; }
 .organization-applications li p { margin: .25rem 0 0; white-space: pre-wrap; }
+.organization-applications details { margin-block-start: .75rem; }
+.organization-applications details form { margin-block: .75rem; }
+.organization-session-list { margin-block: .5rem; padding-inline-start: 1.25rem; }
+.organization-session-fields {
+    display: grid;
+    gap: .5rem;
+    grid-column: 1 / -1;
+}
+.organization-session-fields label { display: grid; gap: .25rem; }
+.organization-session-fields button { justify-self: start; }
 
 .photo-picker { min-inline-size: 0; }
-#application-places, #proposed-places fieldset {
+#application-places, #application-sessions, #proposed-places fieldset, .organization-session-fields {
     min-inline-size: 0;
     margin: 0;
     border: 1px solid #d5ccdf;
     border-radius: .75rem;
     padding: 1rem;
 }
-#application-places legend { font-weight: 600; }
+#application-places legend, #application-sessions legend { font-weight: 600; }
+.organization-session-fields { margin-block: .75rem; }
 #proposed-places fieldset { display: grid; gap: .4rem; margin-block: 1rem; }
 #proposed-places button {
     justify-self: start;

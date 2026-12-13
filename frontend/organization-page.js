@@ -1,3 +1,5 @@
+import { createSessionPanel, setupDraftSessions } from './organization-sessions.js';
+
 const registration = document.querySelector('#organization-registration');
 const registerForm = document.querySelector('#organization-register-form');
 const workspace = document.querySelector('#organization-workspace');
@@ -7,6 +9,7 @@ const profileForm = document.querySelector('#organization-guide-profile-form');
 const profileGuide = profileForm.elements.guide_id;
 const guidesById = new Map();
 const excursionForm = document.querySelector('#organization-excursion-form');
+const draftSessions = setupDraftSessions(excursionForm);
 const guideSelect = excursionForm.elements.guide_id;
 const themeSelect = excursionForm.elements.theme_id;
 const guideStatus = document.querySelector('#organization-guides-status');
@@ -65,7 +68,7 @@ function openRegistrationFromLink() {
     }
 }
 
-function addApplication(record, prepend = false) {
+function applicationRow(record, session) {
     const row = document.createElement('li');
     const title = document.createElement('strong');
     title.textContent = record.title;
@@ -80,8 +83,19 @@ function addApplication(record, prepend = false) {
         explanation.textContent = 'Причина отказа — ' + record.rejection_reason;
         row.append(explanation);
     }
-    if (prepend) applications.prepend(row);
-    else applications.append(row);
+    row.append(createSessionPanel(
+        record,
+        (path, options) => request(path, { ...options, session }),
+        () => isCurrent(session),
+        saved => {
+            if (!row.isConnected) return;
+            const replacement = applicationRow(saved, session);
+            row.replaceWith(replacement);
+            replacement.querySelector('summary').focus();
+            setStatus(applicationStatus, 'Экскурсия «' + saved.title + '» снята с публикации.');
+        },
+    ));
+    return row;
 }
 
 async function loadApplications(session, refresh = false) {
@@ -89,11 +103,11 @@ async function loadApplications(session, refresh = false) {
     try {
         const records = await request('/organizations/excursions', { session });
         if (!isCurrent(session)) return;
-        const signature = JSON.stringify(records.map(({id, title, status, rejection_reason, is_blocked}) =>
-            [id, title, status, rejection_reason, is_blocked]));
+        const signature = JSON.stringify(records.map(({id, title, status, rejection_reason, is_blocked, max_participants}) =>
+            [id, title, status, rejection_reason, is_blocked, max_participants]));
         if (signature !== session.signature) {
             applications.replaceChildren();
-            for (const record of records) addApplication(record);
+            for (const record of records) applications.append(applicationRow(record, session));
             session.signature = signature;
         }
         setStatus(applicationStatus, records.length ? '' : 'Заявок пока нет.');
@@ -378,7 +392,10 @@ handleSubmit(excursionForm, 'Отправляем заявку…', async (field
         address: row.elements.place_address.value.trim(),
         description: row.elements.place_description.value.trim(),
     }));
-    for (const key of ['photos', 'place_title', 'place_address', 'place_description', 'place_photo']) delete data[key];
+    for (const key of ['photos', 'place_title', 'place_address', 'place_description', 'place_photo', 'starts_at', 'seats_total']) {
+        delete data[key];
+    }
+    data.sessions = draftSessions();
     for (const field of ['title', 'description', 'meeting_point_address']) data[field] = data[field].trim();
     if (!data.title || !data.description || !data.meeting_point_address) {
         throw new Error('Укажите название, описание и адрес встречи.');
@@ -400,7 +417,7 @@ handleSubmit(excursionForm, 'Отправляем заявку…', async (field
     });
     await session.applicationsReady;
     if (!isCurrent(session)) return;
-    addApplication(record, true);
+    applications.prepend(applicationRow(record, session));
     session.signature = null;
     setStatus(applicationStatus, '');
     excursionForm.reset();
