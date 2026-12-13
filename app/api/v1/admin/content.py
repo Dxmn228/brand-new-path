@@ -217,6 +217,7 @@ class AdminExcursionGuide(BaseModel):
 
 
 class AdminExcursionEditor(BaseModel):
+    organization_is_active: bool
     places: list[PlaceRead]
     available_places: list[PlaceRead]
     excursion: AdminExcursionDetails
@@ -266,6 +267,10 @@ async def read_excursion_editor(
     )
     if excursion is None:
         raise HTTPException(404, "Экскурсия не найдена")
+    organization_is_active = await db.scalar(
+        select(Organization.is_active & Organization.deleted_at.is_(None))
+        .where(Organization.id == excursion.organization_id)
+    )
     guides = await db.execute(
         select(Guide.id, Guide.full_name, Guide.is_published)
         .where(Guide.organization_id == excursion.organization_id)
@@ -287,6 +292,7 @@ async def read_excursion_editor(
         ).order_by(Place.title, Place.id)
     )
     return {
+        "organization_is_active": bool(organization_is_active),
         "excursion": excursion, "guides": guides.mappings().all(), "themes": themes.all(),
         "places": assigned, "available_places": available.all(),
     }
@@ -445,6 +451,7 @@ class AdminGuideUpdate(BaseModel):
 
 class AdminGuideProfile(GuideRead):
     organization_name: str
+    organization_is_active: bool
 
 
 @router.get("/guides", response_model=list[AdminGuideProfile])
@@ -452,12 +459,17 @@ async def list_admin_guides(
     _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ):
     rows = await db.execute(
-        select(Guide, Organization.name).join(Organization, Organization.id == Guide.organization_id)
+        select(Guide, Organization.name, Organization.is_active & Organization.deleted_at.is_(None))
+        .join(Organization, Organization.id == Guide.organization_id)
         .order_by(Guide.full_name, Guide.id)
     )
     return [
-        AdminGuideProfile(**GuideRead.model_validate(guide).model_dump(), organization_name=name)
-        for guide, name in rows
+        AdminGuideProfile(
+            **GuideRead.model_validate(guide).model_dump(),
+            organization_name=name,
+            organization_is_active=is_active,
+        )
+        for guide, name, is_active in rows
     ]
 
 

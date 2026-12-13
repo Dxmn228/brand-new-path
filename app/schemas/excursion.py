@@ -33,8 +33,14 @@ class ExcursionPhotoIn(BaseModel):
     is_cover: bool = False
 
 
+class SessionInput(BaseModel):
+    starts_at: datetime
+    seats_total: int = Field(gt=0, le=32767)
+
+
 class ExcursionCreate(BaseModel):
     places: list[ProposedPlace] = Field(default_factory=list, max_length=30)
+    sessions: list[SessionInput] = Field(default_factory=list, max_length=30)
     guide_id: int
     plan_template_id: int | None = None
     title: str = Field(..., min_length=1, max_length=200)
