@@ -6,6 +6,7 @@ const status = document.querySelector('#guides-status');
 function renderGuide(guide, tours) {
     const card = document.createElement('article');
     card.className = 'guide-card';
+    card.dataset.reveal = '';
     const source = assetUrl(guide.photo_url);
     if (source) {
         const portrait = document.createElement('img');

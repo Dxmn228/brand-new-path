@@ -58,7 +58,7 @@
         </div>
         <main class="excursion-catalog">
             <h1 data-reveal="fade">Личный кабинет</h1>
-            <div class="catalog-tour account-summary">
+            <div class="catalog-tour account-summary" data-reveal>
                 <p id="account-status" role="status">Проверяем вход…</p>
                 <button class="quick-buy" id="account-sign-in" type="button" hidden>Войти в аккаунт</button>
                 <dl id="account-details" hidden>
@@ -97,7 +97,7 @@
                 <a id="admin-panel-link" class="guides-button" href="admin.html" hidden>Панель администратора</a>
                 <button class="quick-buy" id="account-sign-out" type="button" hidden>Выйти из аккаунта</button>
             </div>
-            <section class="catalog-tour account-bookings" id="account-bookings" aria-labelledby="booking-history-title" hidden>
+            <section class="catalog-tour account-bookings" id="account-bookings" aria-labelledby="booking-history-title" hidden data-reveal>
                 <h2 id="booking-history-title">История бронирований</h2>
                 <p id="booking-history-status" role="status"></p>
                 <div class="booking-history-scroll" id="booking-history-results" role="region" aria-labelledby="booking-history-title" tabindex="0" hidden>
@@ -117,17 +117,17 @@
                 </div>
                 <button class="quick-buy" id="booking-history-more" type="button" hidden>Показать ещё</button>
             </section>
-            <section class="catalog-tour account-favorites" aria-labelledby="favorites-title" id="account-favorites" hidden>
+            <section class="catalog-tour account-favorites" aria-labelledby="favorites-title" id="account-favorites" hidden data-reveal>
                 <h2 id="favorites-title">Избранное</h2>
                 <p id="favorite-status" role="status" tabindex="-1"></p>
                 <ul id="favorite-tours"></ul>
             </section>
-            <section class="catalog-tour review-panel" id="my-reviews" aria-labelledby="account-reviews-title" hidden>
+            <section class="catalog-tour review-panel" id="my-reviews" aria-labelledby="account-reviews-title" hidden data-reveal>
                 <h2 id="account-reviews-title">Мои отзывы</h2>
                 <p id="review-list-status" role="status"></p>
                 <ul id="review-list"></ul>
             </section>
-            <details class="catalog-tour organization-panel" id="organization-registration" hidden>
+            <details class="catalog-tour organization-panel" id="organization-registration" hidden data-reveal>
                 <summary id="organization-register-title">Зарегистрировать организацию</summary>
                 <form id="organization-register-form" method="post" aria-labelledby="organization-register-title">
                     <div class="organization-field organization-wide">
@@ -163,7 +163,7 @@
                     <p class="organization-wide" role="status"></p>
                 </form>
             </details>
-            <section class="catalog-tour organization-panel" id="organization-workspace" aria-labelledby="organization-workspace-title" hidden>
+            <section class="catalog-tour organization-panel" id="organization-workspace" aria-labelledby="organization-workspace-title" hidden data-reveal>
                 <h2 id="organization-workspace-title" tabindex="-1">Заявки на экскурсии</h2>
                 <p id="organization-applications-status" role="status"></p>
                 <ul id="organization-applications" class="organization-applications" aria-live="polite" aria-label="Уведомления о решениях по заявкам"></ul>

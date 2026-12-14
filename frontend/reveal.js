@@ -1,37 +1,48 @@
 {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const blocks = document.querySelectorAll('[data-reveal]');
+    const content = document.querySelector('main');
+    const motionAllowed = window.matchMedia('(prefers-reduced-motion: no-preference)');
 
-    if (blocks.length && !reducedMotion.matches) {
-        const source = 'https://unpkg.com/aos@2.3.4/dist/';
-        const stylesheet = document.createElement('link');
-        stylesheet.rel = 'stylesheet';
-        stylesheet.href = source + 'aos.css';
+    if (content && 'IntersectionObserver' in window) {
+        const pending = '[data-reveal]:not([data-reveal-seen])';
+        const observer = new IntersectionObserver(entries => {
+            for (const { target, isIntersecting, intersectionRect } of entries) {
+                if (!isIntersecting || !intersectionRect.height || !intersectionRect.width) continue;
 
-        const script = document.createElement('script');
-        script.src = source + 'aos.js';
-        script.async = true;
-
-        function load(resource) {
-            return new Promise((resolve, reject) => {
-                resource.addEventListener('load', resolve, { once: true });
-                resource.addEventListener('error', reject, { once: true });
-                document.head.append(resource);
-            });
-        }
-
-        Promise.all([load(stylesheet), load(script)]).then(() => {
-            if (reducedMotion.matches || !window.AOS) return;
-
-            for (const block of blocks) {
-                block.dataset.aos = block.dataset.reveal || 'fade-up';
-            }
-
-            window.AOS.init({ once: true, offset: 32, duration: 650, easing: 'ease-out-cubic' });
-        }).catch(() => {
-            for (const block of blocks) {
-                block.removeAttribute('data-aos');
+                target.setAttribute('data-reveal-seen', '');
+                if (motionAllowed.matches && !target.matches(':focus-within')) {
+                    target.classList.add('reveal-enter');
+                }
+                observer.unobserve(target);
             }
         });
+
+        function visitBlocks(root, visit) {
+            if (!(root instanceof Element)) return;
+            if (root.matches(pending)) visit(root);
+            root.querySelectorAll(pending).forEach(visit);
+        }
+
+        visitBlocks(content, block => observer.observe(block));
+        new MutationObserver(records => {
+            for (const record of records) {
+                for (const node of record.removedNodes) {
+                    if (!content.contains(node)) visitBlocks(node, block => observer.unobserve(block));
+                }
+                for (const node of record.addedNodes) {
+                    if (content.contains(node)) visitBlocks(node, block => observer.observe(block));
+                }
+            }
+        }).observe(content, { childList: true, subtree: true });
+
+        content.addEventListener('focusin', event => {
+            event.target.closest('.reveal-enter')?.classList.remove('reveal-enter');
+        });
+
+        function clearAnimation(event) {
+            if (event.animationName === 'reveal-enter') event.target.classList.remove('reveal-enter');
+        }
+
+        content.addEventListener('animationend', clearAnimation);
+        content.addEventListener('animationcancel', clearAnimation);
     }
 }

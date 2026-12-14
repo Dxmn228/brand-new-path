@@ -9,16 +9,18 @@ body {
     min-block-size: 100dvh;
     font-family: 'Alice', Arial, sans-serif;
 }
-html [data-reveal][data-aos]:focus-within {
-    opacity: 1;
-    transform: none;
-    transition: none;
-}
-@media (prefers-reduced-motion: reduce) {
-    [data-reveal][data-aos] {
-        opacity: 1 !important;
-        transform: none !important;
-        transition: none !important;
+@media (prefers-reduced-motion: no-preference) {
+    .reveal-enter {
+        animation: reveal-enter 520ms ease-out;
+    }
+    .reveal-enter[data-reveal="fade"] {
+        --reveal-distance: 0px;
+    }
+    @keyframes reveal-enter {
+        from {
+            opacity: .25;
+            transform: translateY(var(--reveal-distance, .65rem));
+        }
     }
 }
 .header {

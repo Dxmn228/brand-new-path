@@ -86,6 +86,7 @@ function addRoute(card, tour) {
 
 function renderTour(tour) {
     const card = node('article', '', 'catalog-tour');
+    card.dataset.reveal = '';
     card.id = tour.slug || 'tour-' + tour.id;
     const heading = node('h2');
     if (id) {

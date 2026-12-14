@@ -10,6 +10,7 @@ let activeRequest;
 
 function reviewItem(review) {
     const item = document.createElement('li');
+    item.dataset.reveal = '';
     const title = document.createElement('h3');
     const excursion = document.createElement('a');
     excursion.href = excursionLink(review.excursion_id);

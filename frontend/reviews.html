@@ -57,7 +57,7 @@
         </div>
         <main class="excursion-catalog reviews-page">
             <h1 data-reveal="fade">Отзывы</h1>
-            <section class="catalog-tour review-panel">
+            <section class="catalog-tour review-panel" data-reveal>
                 <h2 id="review-form-title" tabindex="-1">Написать отзыв</h2>
                 <p id="review-status" role="status"></p>
                 <button class="quick-buy" id="review-sign-in" type="button" hidden>Войти в аккаунт</button>
@@ -85,13 +85,13 @@
                     </div>
                 </form>
             </section>
-            <section class="catalog-tour review-panel" id="my-reviews" hidden>
+            <section class="catalog-tour review-panel" id="my-reviews" hidden data-reveal>
                 <h2>Мои отзывы</h2>
                 <p id="review-list-status" role="status"></p>
                 <ul id="review-list"></ul>
             </section>
             <section class="catalog-tour review-panel" aria-labelledby="public-reviews-title">
-                <h2 id="public-reviews-title" tabindex="-1">Все отзывы</h2>
+                <h2 id="public-reviews-title" tabindex="-1" data-reveal>Все отзывы</h2>
                 <p id="public-reviews-status" role="status"></p>
                 <ol class="public-review-list" id="public-review-list" role="list"></ol>
                 <button class="quick-buy" id="public-reviews-more" type="button" hidden>Показать ещё отзывы</button>
