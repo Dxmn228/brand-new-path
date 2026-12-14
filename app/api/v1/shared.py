@@ -1,4 +1,4 @@
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, and_, or_, select
 
 from app.models.excursion import Excursion, RoutePoint
 from app.models.place import Place
@@ -35,7 +35,10 @@ def published_place_excursions():
 
 
 def public_place_filter():
-    return or_(
-        Place.excursion_id.is_(None) & Place.submission_position.is_(None),
-        published_place_excursions().exists(),
+    return and_(
+        Place.is_proposed.is_(False),
+        or_(
+            Place.excursion_id.is_(None) & Place.submission_position.is_(None),
+            published_place_excursions().exists(),
+        ),
     )

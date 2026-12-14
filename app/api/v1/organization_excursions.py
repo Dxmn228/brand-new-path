@@ -13,7 +13,6 @@ from app.models.organization import Organization
 from app.models.place import Place
 from app.models.theme import Theme
 from app.services.photo_uploads import MAX_PHOTOS, read_photo
-from app.services.place_uniqueness import commit_with_unique_places
 from app.services.session_scheduling import (
     commit_session, ensure_future_start, ensure_session_capacity, normalize_session_start,
 )
@@ -180,11 +179,11 @@ async def _save_excursion(
         image = (place_images or {}).get(index)
         db.add(Place(
             **proposed.model_dump(), excursion_id=excursion.id, submission_position=index,
-            slug=slug, image_data=image,
+            slug=slug, image_data=image, is_proposed=True,
             photo_url=f"/site-media/places/{slug}" if image is not None else "",
         ))
 
-    await commit_with_unique_places(db)
+    await db.commit()
     await db.refresh(excursion)
     return excursion
 
