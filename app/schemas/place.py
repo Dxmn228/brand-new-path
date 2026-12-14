@@ -7,6 +7,14 @@ class ProposedPlace(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     address: str = Field(min_length=1, max_length=500)
     description: str = Field(default="", max_length=5000)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def validate_coordinate_pair(self) -> "ProposedPlace":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Укажите и широту, и долготу места.")
+        return self
 
 
 class PlaceCoordinates(BaseModel):

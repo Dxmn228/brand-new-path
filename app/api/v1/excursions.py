@@ -290,7 +290,7 @@ async def get_public_excursion(
     if ("places", "excursion_id") in columns:
         places = await db.execute(
             select(Place.id, Place.slug, Place.title, Place.photo_url, Place.latitude, Place.longitude)
-            .where(Place.excursion_id == excursion_id)
+            .where(Place.excursion_id == excursion_id, Place.is_proposed.is_(False))
             .order_by(Place.submission_position, Place.id)
         )
         result.places = [PlacePreview.model_validate(place) for place in places.mappings()]

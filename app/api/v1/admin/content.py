@@ -85,8 +85,23 @@ async def rename_theme(
 
 
 @router.get("/places", response_model=list[PlaceRead])
-async def list_places(_admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)):
-    return (await db.execute(select(Place).order_by(Place.id))).scalars().all()
+async def list_places(
+    route_candidates: bool = False,
+    _admin: User = Depends(get_current_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Place)
+    if route_candidates:
+        query = route_candidates_query()
+    else:
+        query = query.order_by(Place.id)
+    return (await db.scalars(query)).all()
+
+
+def route_candidates_query():
+    return select(Place).where(
+        Place.latitude.is_not(None), Place.longitude.is_not(None), public_place_filter(),
+    ).order_by(Place.title, Place.id)
 
 @router.post("/places", response_model=PlaceRead, status_code=status.HTTP_201_CREATED)
 async def create_place(
@@ -285,13 +300,9 @@ async def read_excursion_editor(
         .order_by(RoutePoint.position, Place.submission_position, Place.id)
     )
     assigned = places.unique().all()
-    available = await db.scalars(
-        select(Place).where(
-            Place.id.not_in([place.id for place in assigned]),
-            Place.latitude.is_not(None), Place.longitude.is_not(None),
-            public_place_filter(),
-        ).order_by(Place.title, Place.id)
-    )
+    available = await db.scalars(route_candidates_query().where(
+        Place.id.not_in([place.id for place in assigned]),
+    ))
     return {
         "organization_is_active": bool(organization_is_active),
         "excursion": excursion, "guides": guides.mappings().all(), "themes": themes.all(),
@@ -310,13 +321,7 @@ async def _append_route_places(db: AsyncSession, excursion_id: int, owned_places
     candidates = [place_id for place_id in remaining if place_id not in linked_ids | owned_ids]
     if not candidates:
         return False
-    available = (await db.scalars(
-        select(Place).where(
-            Place.id.in_(candidates),
-            Place.latitude.is_not(None), Place.longitude.is_not(None),
-            public_place_filter(),
-        )
-    )).all()
+    available = (await db.scalars(route_candidates_query().where(Place.id.in_(candidates)))).all()
     by_id = {place.id: place for place in available}
     if len(by_id) != len(candidates):
         raise HTTPException(422, "Выберите существующие места с координатами из списка.")
@@ -353,6 +358,7 @@ async def admin_update_excursion(
         excursion.themes = list(themes)
 
     route_changed = False
+    places = []
     if data.place_coordinates is not None or data.status == "published" or data.add_place_ids or data.remove_place_ids:
         places = (await db.scalars(
             select(Place).where(Place.excursion_id == excursion_id)
@@ -443,7 +449,16 @@ async def admin_update_excursion(
         else:
             cover.url = data.cover_url
 
-    await db.commit()
+    if data.status == "published":
+        for place in places:
+            place.is_proposed = False
+    await commit_with_unique_places(
+        db,
+        duplicate_message=(
+            "Место с таким названием и адресом уже существует. "
+            "Уберите предложенный дубль и выберите место из каталога в разделе «Место с координатами»."
+        ),
+    )
     return {"status": "ok"}
 
 class AdminGuideUpdate(BaseModel):
