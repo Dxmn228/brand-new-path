@@ -87,6 +87,24 @@
 .organization-applications li p { margin: .25rem 0 0; white-space: pre-wrap; }
 .organization-applications details { margin-block-start: .75rem; }
 .organization-applications details form { margin-block: .75rem; }
+.organization-excursion-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-block-start: .75rem; }
+.organization-excursion-actions .quick-buy { margin: 0; }
+.organization-excursion-dialog {
+    box-sizing: border-box;
+    inline-size: min(42rem, calc(100% - 2rem));
+    padding: clamp(1rem, 3vw, 2rem);
+    border: 0;
+    border-radius: 1rem;
+    overflow-wrap: anywhere;
+}
+.organization-excursion-dialog:modal { overscroll-behavior: contain; }
+.organization-excursion-dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    background: rgb(36 23 48 / 55%);
+}
+.organization-excursion-dialog h1 { margin: 0; font-size: 1.5rem; }
+.organization-excursion-dialog form[hidden] { display: none; }
 .organization-session-list { margin-block: .5rem; padding-inline-start: 1.25rem; }
 .organization-session-fields {
     display: grid;

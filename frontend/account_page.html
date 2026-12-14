@@ -294,6 +294,56 @@
                     <p class="organization-wide" role="status"></p>
                 </form>
             </section>
+            <dialog id="organization-excursion-dialog" class="organization-panel organization-excursion-dialog" aria-labelledby="organization-excursion-dialog-title">
+                <h1 id="organization-excursion-dialog-title"></h1>
+                <form id="organization-edit-excursion" method="post" aria-labelledby="organization-excursion-dialog-title" hidden>
+                    <label class="organization-field organization-wide">Название
+                        <input name="title" maxlength="200" required>
+                    </label>
+                    <label class="organization-field organization-wide">Описание
+                        <textarea name="description" rows="4" maxlength="10000"></textarea>
+                    </label>
+                    <label class="organization-field organization-wide">Программа
+                        <textarea name="program" rows="4" maxlength="10000"></textarea>
+                    </label>
+                    <label class="organization-field">Цена билета, ₽
+                        <input name="price" type="number" min="0" max="99999999.99" step="0.01" required>
+                    </label>
+                    <label class="organization-field">Длительность, мин
+                        <input name="duration_minutes" type="number" min="1" max="2147483647" step="1" required>
+                    </label>
+                    <label class="organization-field">Максимум участников
+                        <input name="max_participants" type="number" min="1" max="32767" step="1" required>
+                    </label>
+                    <label class="organization-field">Гид
+                        <select name="guide_id" required></select>
+                    </label>
+                    <label class="organization-field organization-wide">Тематики
+                        <select name="theme_ids" multiple></select>
+                    </label>
+                    <label class="organization-field organization-wide">Адрес встречи
+                        <input name="meeting_point_address" maxlength="500" required>
+                    </label>
+                    <label class="organization-field">Широта места встречи
+                        <input name="meeting_lat" type="number" min="-90" max="90" step="0.000001" required>
+                    </label>
+                    <label class="organization-field">Долгота места встречи
+                        <input name="meeting_lng" type="number" min="-180" max="180" step="0.000001" required>
+                    </label>
+                    <label class="organization-field organization-wide">Ориентир на месте встречи
+                        <textarea name="meeting_point_note" rows="2" maxlength="2000"></textarea>
+                    </label>
+                    <button class="quick-buy" type="submit">Сохранить изменения</button>
+                </form>
+                <form id="organization-delete-excursion" method="post" aria-labelledby="organization-excursion-dialog-title" hidden>
+                    <p class="organization-wide">Восстановить удалённую экскурсию будет невозможно. Если к ней привязаны бронирования, её можно снять с публикации.</p>
+                    <button class="quick-buy" type="submit">Удалить экскурсию</button>
+                </form>
+                <p id="organization-excursion-feedback" role="status" tabindex="-1"></p>
+                <form method="dialog">
+                    <button class="quick-order-close" type="submit" autofocus>Отмена</button>
+                </form>
+            </dialog>
         </main>
     </div>
     <script src="auth_window.js"></script>

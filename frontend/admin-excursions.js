@@ -29,6 +29,9 @@ const publicationNotice = document.querySelector('#excursion-organization-public
 const blocked = form.elements.is_blocked;
 const reason = form.elements.rejection_reason;
 const reasonError = document.querySelector('#reason-error');
+const reasonFields = document.querySelector('#rejection-fields');
+const reasonLabel = document.querySelector('#excursion-reason-label');
+let savedReason = '';
 
 function updateReasonValidity() {
     reason.setCustomValidity(reason.required && !reason.value.trim() ? reasonError.textContent : '');
@@ -41,13 +44,23 @@ function updateReasonValidity() {
 
 function updateDecision() {
     const rejected = decision.value === 'rejected';
-    document.querySelector('#rejection-fields').hidden = !rejected;
-    reason.disabled = !rejected;
-    reason.required = rejected;
+    const unpublished = decision.value === 'unpublished' && (!decision.disabled || selected?.status === 'unpublished');
+    reasonFields.hidden = reason.disabled = !rejected && !unpublished;
+    reason.required = rejected || (unpublished && (selected?.status !== 'unpublished' || Boolean(savedReason)));
+    if (!reason.disabled) {
+        reasonLabel.textContent = (rejected ? 'Причина отклонения' : 'Причина снятия с публикации')
+            + ' для организации' + (reason.required ? ' (обязательно)' : ' (необязательно)');
+        reasonError.textContent = rejected
+            ? 'Объясните, почему заявка отклонена.'
+            : 'Объясните, почему экскурсия снята с публикации.';
+    }
     updateReasonValidity();
 }
 
-decision.addEventListener('change', updateDecision);
+decision.addEventListener('change', () => {
+    reason.value = decision.value === selected?.status ? savedReason : '';
+    updateDecision();
+});
 for (const event of ['input', 'blur', 'invalid']) reason.addEventListener(event, updateReasonValidity);
 let excursions = [];
 let selected;
@@ -178,6 +191,7 @@ async function loadDetails(excursionId, focusThemes, message = '') {
         }
         blocked.checked = excursion.is_blocked;
         decision.value = effectiveStatus(excursion.status, organization_is_active);
+        savedReason = excursion.rejection_reason ?? '';
         decision.disabled = !organization_is_active;
         publicationNotice.hidden = organization_is_active;
         const assigned = new Set(excursion.themes.map(theme => theme.id));
@@ -284,6 +298,7 @@ form.addEventListener('submit', async event => {
             body[field] = numericFields.has(field) ? Number(value) : value.trim() || null;
         }
     }
+    if (body.status && reason.required) body.rejection_reason = reason.value.trim();
     if (!Object.keys(body).length) {
         setStatus(status, 'Изменений нет.');
         return;
@@ -295,12 +310,17 @@ form.addEventListener('submit', async event => {
         await adminRequest('content/excursions/' + selected.id, { method: 'PATCH', body });
         original = values;
         if (coordinates.length || removedPlaces.length) loadPlaces();
-        if (body.status && body.status !== 'rejected') reason.value = '';
+        if (body.status && !['rejected', 'unpublished'].includes(body.status)) {
+            savedReason = reason.value = '';
+        } else if ('rejection_reason' in body) {
+            savedReason = body.rejection_reason ?? '';
+        }
         if (body.title) {
             selected.title = body.title;
             heading.textContent = body.title;
         }
         if (body.status) selected.status = body.status;
+        updateDecision();
         if ('is_blocked' in body) selected.is_blocked = body.is_blocked;
         if (body.title || body.status || 'is_blocked' in body) renderExcursions();
         if (addedPlaces.length || removedPlaces.length) await loadDetails(selected.id, false, 'Экскурсия сохранена.');

@@ -1,4 +1,5 @@
 import { createSessionPanel, setupDraftSessions } from './organization-sessions.js';
+import { closeExcursionEditor, excursionActions } from './organization-excursion-editor.js';
 
 const registration = document.querySelector('#organization-registration');
 const registerForm = document.querySelector('#organization-register-form');
@@ -41,6 +42,7 @@ async function request(path, { session, data, method = data ? 'POST' : 'GET' } =
         signal: session?.controller.signal,
         cache: 'no-store',
     });
+    if (response.status === 204) return null;
     const result = await response.json().catch(() => null);
     if (response.ok && result !== null) return result;
     if (response.status === 401 && isCurrent(session)) {
@@ -78,11 +80,35 @@ function applicationRow(record, session) {
         ? 'Экскурсия заблокирована администратором.'
         : statusLabels[record.status] ?? record.status;
     row.append(title, decision);
-    if (record.status === 'rejected' && record.rejection_reason) {
+    if (['rejected', 'unpublished'].includes(record.status) && record.rejection_reason) {
         const explanation = document.createElement('p');
-        explanation.textContent = 'Причина отказа — ' + record.rejection_reason;
+        const label = record.status === 'rejected' ? 'Причина отказа' : 'Причина снятия с публикации';
+        explanation.textContent = label + ' — ' + record.rejection_reason;
         row.append(explanation);
     }
+    if (!record.is_blocked && ['published', 'unpublished'].includes(record.status)) {
+        row.append(excursionActions(record, {
+            request: (path, options) => request(path, { ...options, session }),
+            async onComplete(saved) {
+                await session.applicationsReady;
+                if (!isCurrent(session)) return;
+                const currentRow = applications.querySelector('[data-excursion-id="' + record.id + '"]');
+                if (saved) {
+                    const replacement = applicationRow({ ...record, ...saved }, session);
+                    currentRow?.replaceWith(replacement);
+                    replacement.querySelector('.organization-excursion-actions button')?.focus();
+                } else {
+                    currentRow?.remove();
+                    workspace.querySelector('h2').focus();
+                }
+                session.signature = null;
+                setStatus(applicationStatus, saved
+                    ? 'Изменения экскурсии сохранены.'
+                    : 'Экскурсия «' + record.title + '» удалена.');
+            },
+        }));
+    }
+    row.dataset.excursionId = record.id;
     row.append(createSessionPanel(
         record,
         (path, options) => request(path, { ...options, session }),
@@ -177,6 +203,7 @@ function updateWorkspace({ status, account }) {
         ? sessionStorage.getItem('access_token')
         : null;
     if (token && organizationSession?.token === token) return;
+    closeExcursionEditor();
     organizationSession?.controller.abort();
     organizationSession = null;
     workspace.hidden = !token;
