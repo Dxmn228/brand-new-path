@@ -22,7 +22,7 @@ const themeGroup = themeOptions.closest('fieldset');
 const themeEditStatus = document.querySelector('#theme-edit-status');
 const themeStatus = document.querySelector('#theme-status');
 const addTheme = document.querySelector('#add-theme');
-const numericFields = new Set(['duration_minutes', 'guide_id', 'cover_photo_id']);
+const numericFields = new Set(['duration_minutes', 'guide_id']);
 const statusLabels = { draft: 'На рассмотрении', published: 'Опубликована', unpublished: 'Снята с публикации', rejected: 'Отклонена' };
 const decision = form.elements.status;
 const publicationNotice = document.querySelector('#excursion-organization-publication');
@@ -167,8 +167,7 @@ async function loadDetails(excursionId, focusThemes, message = '') {
         photos = new Map(excursion.photos.map(photo => [String(photo.id), photo.url]));
         const currentCover = excursion.photos.find(photo => photo.is_cover);
         const photoOptions = excursion.photos.map((photo, index) => new Option('Фото ' + (index + 1), photo.id));
-        if (!currentCover) photoOptions.unshift(new Option(photos.size ? 'Без обложки' : 'Фотографий пока нет', ''));
-        cover.replaceChildren(...photoOptions);
+        cover.replaceChildren(new Option(photos.size ? 'Без обложки' : 'Фотографий пока нет', ''), ...photoOptions);
         cover.disabled = !photos.size;
 
         themeOptions.replaceChildren();
@@ -278,8 +277,12 @@ form.addEventListener('submit', async event => {
     }
     for (const [field, value] of values) {
         if (field.startsWith('point_') || field === 'is_blocked') continue;
-        if (field === 'theme_ids' || value === original.get(field) || (field === 'cover_photo_id' && !value)) continue;
-        body[field] = numericFields.has(field) ? Number(value) : value.trim() || null;
+        if (field === 'theme_ids' || value === original.get(field)) continue;
+        if (field === 'cover_photo_id') {
+            body.cover_photo_id = value === '' ? null : Number(value);
+        } else {
+            body[field] = numericFields.has(field) ? Number(value) : value.trim() || null;
+        }
     }
     if (!Object.keys(body).length) {
         setStatus(status, 'Изменений нет.');
@@ -300,7 +303,6 @@ form.addEventListener('submit', async event => {
         if (body.status) selected.status = body.status;
         if ('is_blocked' in body) selected.is_blocked = body.is_blocked;
         if (body.title || body.status || 'is_blocked' in body) renderExcursions();
-        if (body.cover_photo_id && cover.options[0]?.value === '') cover.remove(0);
         if (addedPlaces.length || removedPlaces.length) await loadDetails(selected.id, false, 'Экскурсия сохранена.');
         else setStatus(status, 'Экскурсия сохранена.');
     } catch (error) {
