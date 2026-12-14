@@ -448,6 +448,8 @@ async def admin_update_excursion(
             db.add(ExcursionPhoto(excursion_id=excursion.id, url=data.cover_url, is_cover=True))
         else:
             cover.url = data.cover_url
+    elif "cover_photo_id" in data.model_fields_set and cover is not None:
+        cover.is_cover = False
 
     if data.status == "published":
         for place in places:
