@@ -35,7 +35,8 @@ export function routeLinks(points, tour) {
         const coordinates = [points[i - 1], points[i]].map(p => p.latitude + ',' + p.longitude);
         if (coordinates[0] === coordinates[1]) continue;
         const url = new URL('/directions', origin);
-        url.searchParams.set('engine', tour.travel_mode === 'car' ? 'fossgis_osrm_car' : 'fossgis_osrm_foot');
+        const mode = ['car', 'foot', 'bike'].includes(tour.travel_mode) ? tour.travel_mode : 'foot';
+        url.searchParams.set('engine', 'fossgis_osrm_' + mode);
         url.searchParams.set('route', coordinates.join(';'));
         const title = points.length > 2 ? 'OpenStreetMap · ' + i + ' → ' + (i + 1) : 'Маршрут на OpenStreetMap';
         links.push({ title, href: url.href });

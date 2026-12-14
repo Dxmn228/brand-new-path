@@ -1,4 +1,4 @@
-import { savedRoute } from './openstreetmap.js';
+import { routeLinks, savedRoute } from './openstreetmap.js';
 
 const profiles = {
     foot: 'Пешком',
@@ -7,7 +7,7 @@ const profiles = {
 };
 
 function validPoint(pair) {
-    return pair.length === 2 && pair.every((value, index) =>
+    return Array.isArray(pair) && pair.length === 2 && pair.every((value, index) =>
         value != null && String(value).trim() && Math.abs(Number(value)) <= (index ? 180 : 90));
 }
 
@@ -24,7 +24,8 @@ function itinerary(tour, stops) {
     const points = stops.map(stop => [stop.latitude, stop.longitude]).filter(validPoint);
     const meeting = [tour.meeting_lat, tour.meeting_lng];
     if (points.length === 1 && validPoint(meeting)) points.unshift(meeting);
-    return { points: points.map(pair => pair.map(Number)), mode: tour.travel_mode === 'car' ? 'car' : 'foot' };
+    const mode = Object.hasOwn(profiles, tour.travel_mode) ? tour.travel_mode : 'foot';
+    return { points: points.map(pair => pair.map(Number)), mode };
 }
 
 // Space requests to the public OSRM service and reuse identical routes on this page.
@@ -37,14 +38,20 @@ function getRoute(points, mode) {
         + '?overview=full&geometries=geojson&steps=false';
     if (routes.has(url)) return routes.get(url);
     const request = nextRequest.then(async () => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 15000);
+        const controller = AbortSignal.timeout ? null : new AbortController();
+        const signal = controller?.signal ?? AbortSignal.timeout(15000);
+        const timer = controller && setTimeout(() => controller.abort(), 15000);
         try {
-            const response = await fetch(url, { signal: controller.signal });
+            const response = await fetch(url, { signal });
             if (!response.ok) throw new Error('OSRM ' + response.status);
             const data = await response.json();
             const route = data.routes?.[0];
-            if (!route?.geometry?.coordinates?.length) throw new Error('No route');
+            const coordinates = route?.geometry?.coordinates;
+            if (data.code !== 'Ok' || !Array.isArray(coordinates) || coordinates.length < 2
+                || !coordinates.every(point => Array.isArray(point) && validPoint([...point].reverse()))
+                || !Number.isFinite(route.distance) || route.distance < 0) {
+                throw new Error('Invalid OSRM route');
+            }
             return route;
         } finally {
             clearTimeout(timer);
@@ -105,7 +112,7 @@ function drawTiles(layer, view, width, height) {
     layer.replaceChildren(tiles);
 }
 
-function drawRoute(canvas, view, width, height, stops, line) {
+function drawRoute(canvas, view, width, height, stops, line, schematic) {
     const ratio = window.devicePixelRatio || 1;
     canvas.width = width * ratio;
     canvas.height = height * ratio;
@@ -118,12 +125,14 @@ function drawRoute(canvas, view, width, height, stops, line) {
         ctx.moveTo(...pixel(line[0]));
         for (const point of line.slice(1)) ctx.lineTo(...pixel(point));
         ctx.lineJoin = ctx.lineCap = 'round';
+        ctx.setLineDash(schematic ? [8, 8] : []);
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 8;
         ctx.stroke();
         ctx.strokeStyle = '#64329b';
         ctx.lineWidth = 5;
         ctx.stroke();
+        ctx.setLineDash([]);
     }
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -142,33 +151,46 @@ function drawRoute(canvas, view, width, height, stops, line) {
     });
 }
 
-async function showMap(container, caption, points, mode) {
+async function showMap(container, caption, points, mode, tour) {
     const tiles = document.createElement('div');
     const canvas = document.createElement('canvas');
     container.append(tiles, canvas);
     const stops = points.map(project);
-    let line = [];
+    let line = stops;
+    let schematic = true;
     function render() {
         const { clientWidth: width, clientHeight: height } = container;
         if (width <= 48 || height <= 48) return;
-        const view = mapView([...stops, ...line], width, height);
+        const view = mapView(schematic ? stops : [...stops, ...line], width, height);
         drawTiles(tiles, view, width, height);
-        drawRoute(canvas, view, width, height, stops, line);
+        drawRoute(canvas, view, width, height, stops, line, schematic);
     }
-    try {
-        const route = await getRoute(points, mode);
-        line = route.geometry.coordinates.map(([lon, lat]) => project([lat, lon]));
-        const km = (route.distance / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
-        caption.textContent = 'Маршрут · ' + profiles[mode] + ' · ' + km + ' км';
-    } catch {
-        caption.textContent = 'Показаны только остановки. Не удалось построить маршрут.';
-    }
+    caption.textContent = 'Загружаем маршрут. Пока показана схема остановок.';
     render();
     if ('ResizeObserver' in window) {
         new ResizeObserver(render).observe(container);
     } else {
         window.addEventListener('resize', render);
     }
+
+    try {
+        const route = await getRoute(points, mode);
+        line = route.geometry.coordinates.map(([lon, lat]) => project([lat, lon]));
+        schematic = false;
+        const km = (route.distance / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+        caption.textContent = 'Маршрут · ' + profiles[mode] + ' · ' + km + ' км';
+    } catch {
+        caption.textContent = 'Точный маршрут временно недоступен. Пунктир показывает порядок остановок.';
+        const stopsForLinks = points.map(([latitude, longitude]) => ({ latitude, longitude }));
+        for (const { title, href } of routeLinks(stopsForLinks, { ...tour, travel_mode: mode })) {
+            const link = document.createElement('a');
+            link.href = href;
+            link.textContent = title;
+            caption.append(' · ', link);
+        }
+        return;
+    }
+    render();
 }
 
 export function addRouteMap(card, tour, stops) {
@@ -192,7 +214,7 @@ export function addRouteMap(card, tour, stops) {
     card.append(figure);
 
     function load() {
-        showMap(container, caption, points, mode).catch(() => {
+        showMap(container, caption, points, mode, tour).catch(() => {
             container.hidden = true;
             caption.textContent = 'Не удалось загрузить карту маршрута.';
         });
