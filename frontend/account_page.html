@@ -196,8 +196,8 @@
                 </details>
 
                 <details id="organization-guide-profile" hidden>
-                    <summary id="organization-guide-profile-title">Изменить описание и стаж гида</summary>
-                    <form id="organization-guide-profile-form" method="post" aria-labelledby="organization-guide-profile-title">
+                    <summary id="organization-guide-profile-title">Управление профилем гида</summary>
+                    <form id="organization-guide-profile-form" method="post" enctype="multipart/form-data" aria-labelledby="organization-guide-profile-title">
                         <div class="organization-field organization-wide">
                             <label for="org-guide-profile-id">Гид</label>
                             <select id="org-guide-profile-id" name="guide_id" required></select>
@@ -210,7 +210,17 @@
                             <label for="org-guide-profile-bio">Описание гида (необязательно)</label>
                             <textarea id="org-guide-profile-bio" name="bio" rows="4" maxlength="5000"></textarea>
                         </div>
-                        <button class="quick-buy" type="submit">Сохранить изменения</button>
+                        <div class="organization-field organization-wide photo-picker">
+                            <label for="org-guide-profile-photo">Заменить фотографию</label>
+                            <small id="guide-profile-photo-hint">JPEG, PNG или WebP до 5 МБ и 20 Мп. Оставьте поле пустым, чтобы сохранить текущее фото.</small>
+                            <input id="org-guide-profile-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="guide-profile-photo-hint">
+                            <div class="photo-previews"></div>
+                            <button type="button" hidden>Убрать выбранное фото</button>
+                        </div>
+                        <div class="organization-wide organization-excursion-actions">
+                            <button class="quick-buy" type="submit">Сохранить изменения</button>
+                            <button class="quick-buy" id="organization-delete-guide" type="button" aria-haspopup="dialog" disabled>Удалить гида</button>
+                        </div>
                         <p class="organization-wide" role="status"></p>
                     </form>
                 </details>
@@ -294,7 +304,18 @@
                     <p class="organization-wide" role="status"></p>
                 </form>
             </section>
-            <dialog id="organization-excursion-dialog" class="organization-panel organization-excursion-dialog" aria-labelledby="organization-excursion-dialog-title">
+            <dialog id="organization-guide-delete-dialog" class="organization-panel organization-dialog" aria-labelledby="organization-guide-delete-title">
+                <h1 id="organization-guide-delete-title">Удалить гида?</h1>
+                <p id="organization-guide-delete-description"></p>
+                <form id="organization-delete-guide-form" method="post" aria-labelledby="organization-guide-delete-title">
+                    <button class="quick-buy" type="submit">Удалить гида</button>
+                </form>
+                <p role="status" tabindex="-1"></p>
+                <form method="dialog">
+                    <button class="quick-order-close" type="submit" autofocus>Отмена</button>
+                </form>
+            </dialog>
+            <dialog id="organization-excursion-dialog" class="organization-panel organization-dialog" aria-labelledby="organization-excursion-dialog-title">
                 <h1 id="organization-excursion-dialog-title"></h1>
                 <form id="organization-edit-excursion" method="post" aria-labelledby="organization-excursion-dialog-title" hidden>
                     <label class="organization-field organization-wide">Название

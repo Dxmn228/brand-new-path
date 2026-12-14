@@ -185,7 +185,7 @@
                 </template>
                 <div class="content-editors">
                     <section class="admin-panel" aria-labelledby="edit-guide-title">
-                        <h3 id="edit-guide-title">Редактирование гида</h3>
+                        <h3 id="edit-guide-title" tabindex="-1">Редактирование гида</h3>
                         <div class="admin-form">
                             <label for="admin-guide">Гид и организация</label>
                             <select id="admin-guide" disabled></select>
@@ -208,7 +208,10 @@
                                 <select id="guide-publication" name="is_published" aria-describedby="guide-organization-publication"><option value="true">Опубликован</option><option value="false">Снят с публикации</option></select>
                                 <small id="guide-organization-publication" hidden>Организация заблокирована. После разблокировки восстановится прежний статус публикации.</small>
                             </div>
-                            <button class="admin-button" type="submit">Сохранить гида</button>
+                            <div class="cell-actions">
+                                <button class="admin-button" type="submit">Сохранить гида</button>
+                                <button class="admin-button secondary danger" id="delete-guide" type="button">Удалить гида</button>
+                            </div>
                         </form>
                         <p id="guide-editor-status" class="admin-status" role="status"></p>
                     </section>

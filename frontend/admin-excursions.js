@@ -232,15 +232,17 @@ function renderExcursions() {
         const themes = actionButton('Тематики', () => openExcursion(excursion, themeGroup));
         themes.setAttribute('aria-label', 'Тематики экскурсии «' + excursion.title + '»');
         const sessions = actionButton('Сеансы', () => openExcursion(excursion, sessionsHeading));
+        const remove = actionButton('Удалить', () => confirmExcursionDeletion(excursion), true);
         edit.setAttribute('aria-label', 'Редактировать экскурсию «' + excursion.title + '»');
         sessions.setAttribute('aria-label', 'Сеансы экскурсии «' + excursion.title + '»');
+        remove.setAttribute('aria-label', 'Удалить экскурсию «' + excursion.title + '»');
         appendRow(rows, [
             excursion.title,
             excursion.organization_name,
             statusLabels[effectiveStatus(excursion.status, excursion.organization_is_active)]
                 + (excursion.is_blocked ? ' · Заблокирована' : '')
                 + (!excursion.organization_is_active ? ' · Организация заблокирована' : ''),
-            actionGroup(edit, themes, sessions),
+            actionGroup(edit, themes, sessions, remove),
         ]);
         if (excursion === selected) rows.lastElementChild.setAttribute('aria-current', 'true');
     }
@@ -249,7 +251,23 @@ function renderExcursions() {
 }
 search.addEventListener('input', renderExcursions);
 
-export async function loadExcursions() {
+function confirmExcursionDeletion(excursion) {
+    if (submit.disabled) return;
+    openDialog({
+        title: 'Удалить экскурсию?',
+        label: 'Удалить экскурсию',
+        content: 'Экскурсия «' + excursion.title + '» будет удалена вместе с её сеансами. Восстановить её будет невозможно.',
+        danger: true,
+        action: () => adminRequest('content/excursions/' + excursion.id, { method: 'DELETE' }),
+        async onSuccess() {
+            if (selected?.id === excursion.id) selected = undefined;
+            await Promise.all([loadExcursions('Экскурсия удалена.'), loadPlaces()]);
+            search.focus();
+        },
+    });
+}
+
+export async function loadExcursions(success = '') {
     if (submit.disabled) return;
     listRequest?.abort();
     detailRequest?.abort();
@@ -265,6 +283,7 @@ export async function loadExcursions() {
         const previous = excursions.find(excursion => excursion.id === selected?.id);
         if (previous) openExcursion(previous);
         else renderExcursions();
+        if (success) setStatus(listStatus, success);
     } catch (error) {
         if (!request.signal.aborted) setStatus(listStatus, error.message, true);
     }

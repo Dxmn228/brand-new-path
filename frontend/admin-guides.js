@@ -1,5 +1,5 @@
 import { adminRequest } from './admin-api.js';
-import { setStatus } from './admin-ui.js';
+import { openDialog, setStatus } from './admin-ui.js';
 import { assetUrl } from './catalog-data.js';
 
 const select = document.querySelector('#admin-guide');
@@ -9,7 +9,8 @@ const preview = document.querySelector('#guide-preview');
 const publication = form.elements.is_published;
 const publicationNotice = document.querySelector('#guide-organization-publication');
 const photo = form.elements.photo;
-const submit = form.querySelector('button');
+const submit = form.querySelector('button[type="submit"]');
+const remove = document.querySelector('#delete-guide');
 let guides = new Map();
 let request;
 let photoRequest;
@@ -63,7 +64,7 @@ function showGuide() {
     showPhoto(guide);
 }
 
-export async function loadGuides() {
+export async function loadGuides(success = '') {
     if (submit.disabled) return;
     request?.abort();
     photoRequest?.abort();
@@ -80,13 +81,29 @@ export async function loadGuides() {
         if (guides.has(previous)) select.value = previous;
         showGuide();
         select.disabled = !records.length;
-        if (!records.length) setStatus(message, 'Гидов пока нет.');
+        setStatus(message, success || (records.length ? '' : 'Гидов пока нет.'));
     } catch (error) {
         if (!controller.signal.aborted) setStatus(message, error.message, true);
     }
 }
 
 select.addEventListener('change', showGuide);
+remove.addEventListener('click', () => {
+    const guide = guides.get(select.value);
+    if (!guide || submit.disabled) return;
+    openDialog({
+        title: 'Удалить гида?',
+        label: 'Удалить гида',
+        content: 'Профиль гида «' + guide.full_name + '» будет удалён из базы. Восстановить его будет невозможно.',
+        danger: true,
+        action: () => adminRequest('content/guides/' + guide.id, { method: 'DELETE' }),
+        async onSuccess() {
+            document.querySelector('#edit-excursion-form select[name=guide_id] option[value="' + guide.id + '"]')?.remove();
+            await loadGuides('Гид удалён.');
+            (select.disabled ? document.querySelector('#edit-guide-title') : select).focus();
+        },
+    });
+});
 photo.addEventListener('change', () => {
     const file = photo.files[0];
     photo.setCustomValidity(file?.size > 5 * 1024 * 1024 ? 'Выберите фотографию до 5 МБ.' : '');

@@ -8,6 +8,13 @@ const guideForm = document.querySelector('#organization-guide-form');
 const guideEditor = document.querySelector('#organization-guide-profile');
 const profileForm = document.querySelector('#organization-guide-profile-form');
 const profileGuide = profileForm.elements.guide_id;
+const profileSave = profileForm.querySelector('button[type="submit"]');
+const deleteGuide = document.querySelector('#organization-delete-guide');
+const guideDeleteDialog = document.querySelector('#organization-guide-delete-dialog');
+const guideDeleteForm = document.querySelector('#organization-delete-guide-form');
+const guideDeleteStatus = guideDeleteDialog.querySelector('[role="status"]');
+const guideDeleteCancel = guideDeleteDialog.querySelector('[method="dialog"] button');
+let guideToDelete;
 const guidesById = new Map();
 const excursionForm = document.querySelector('#organization-excursion-form');
 const draftSessions = setupDraftSessions(excursionForm);
@@ -173,12 +180,17 @@ function addGuideOption(guide, selected = false) {
     if (guide.is_published) guideSelect.add(new Option(guide.full_name, guide.id, false, selected));
 }
 
-profileGuide.addEventListener('change', () => {
-    const guide = guidesById.get(profileGuide.value);
+function showGuideProfile(guideId) {
+    profileForm.reset();
+    profileGuide.value = guideId;
+    const guide = guidesById.get(guideId);
     profileForm.elements.bio.value = guide?.bio ?? '';
     profileForm.elements.experience_years.value = guide?.experience_years ?? '';
+    deleteGuide.disabled = !guide;
     setStatus(profileForm.querySelector('[role="status"]'), '');
-});
+}
+
+profileGuide.addEventListener('change', () => showGuideProfile(profileGuide.value));
 
 async function loadThemes(session) {
     try {
@@ -204,6 +216,9 @@ function updateWorkspace({ status, account }) {
         : null;
     if (token && organizationSession?.token === token) return;
     closeExcursionEditor();
+    if (guideDeleteDialog.open) guideDeleteDialog.close();
+    guideToDelete = null;
+    deleteGuide.disabled = true;
     organizationSession?.controller.abort();
     organizationSession = null;
     workspace.hidden = !token;
@@ -339,17 +354,71 @@ handleSubmit(guideForm, 'Сохраняем гида…', async (fields, status,
 
 handleSubmit(profileForm, 'Сохраняем изменения…', async (fields, status, session) => {
     if (!isCurrent(session) || !guidesById.has(fields.guide_id)) return;
-    const updated = await request('/organizations/guides/' + fields.guide_id, {
-        session,
-        method: 'PATCH',
-        data: {
-            bio: fields.bio.trim() || null,
-            experience_years: fields.experience_years === '' ? null : Number(fields.experience_years),
-        },
-    });
+    const profile = {
+        bio: fields.bio.trim() || null,
+        experience_years: fields.experience_years === '' ? null : Number(fields.experience_years),
+    };
+    const photo = fields.photo;
+    let path = '/organizations/guides/' + fields.guide_id;
+    let data = profile;
+    if (photo.name) {
+        path += '/with-photo';
+        data = new FormData();
+        data.append('data', JSON.stringify(profile));
+        data.append('photo', photo);
+    }
+    const updated = await request(path, { session, method: 'PATCH', data });
     if (!isCurrent(session)) return;
     guidesById.set(String(updated.id), updated);
-    if (profileGuide.value === fields.guide_id) setStatus(status, 'Профиль гида сохранён.');
+    if (profileGuide.value === fields.guide_id) {
+        showGuideProfile(fields.guide_id);
+        setStatus(status, 'Профиль гида сохранён.');
+    }
+});
+
+deleteGuide.addEventListener('click', () => {
+    const guide = guidesById.get(profileGuide.value);
+    if (!guide || profileSave.disabled || !isCurrent(organizationSession)) return;
+    guideToDelete = { guide, session: organizationSession };
+    document.querySelector('#organization-guide-delete-description').textContent =
+        'Профиль гида «' + guide.full_name + '» будет удалён. Восстановить его будет невозможно.';
+    setStatus(guideDeleteStatus, '');
+    guideDeleteDialog.showModal();
+});
+
+guideDeleteDialog.addEventListener('cancel', event => {
+    if (guideDeleteCancel.disabled) event.preventDefault();
+});
+
+guideDeleteForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!guideToDelete || guideDeleteCancel.disabled) return;
+    const { guide, session } = guideToDelete;
+    const confirm = guideDeleteForm.querySelector('button');
+    confirm.disabled = guideDeleteCancel.disabled = true;
+    setStatus(guideDeleteStatus, 'Удаляем гида…');
+    try {
+        await request('/organizations/guides/' + guide.id, { session, method: 'DELETE' });
+        if (!isCurrent(session)) return;
+        const id = String(guide.id);
+        guidesById.delete(id);
+        for (const select of [profileGuide, guideSelect]) {
+            Array.from(select.options).find(option => option.value === id)?.remove();
+        }
+        guideDeleteDialog.close();
+        showGuideProfile('');
+        guideEditor.hidden = !guidesById.size;
+        setStatus(guideStatus, 'Гид удалён.');
+        if (guideEditor.hidden) document.querySelector('#organization-guide summary').focus();
+        else profileGuide.focus();
+    } catch (error) {
+        if (isCurrent(session)) {
+            setStatus(guideDeleteStatus, error.message, true);
+            guideDeleteStatus.focus();
+        }
+    } finally {
+        confirm.disabled = guideDeleteCancel.disabled = false;
+    }
 });
 
 const proposedPlaces = document.querySelector('#proposed-places');
