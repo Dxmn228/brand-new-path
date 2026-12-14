@@ -1,4 +1,5 @@
 import { adminRequest } from './admin-api.js';
+import { refreshRouteCandidates } from './admin-route.js';
 import { actionButton, actionGroup, appendRow, openDialog, setStatus } from './admin-ui.js';
 
 const rows = document.querySelector('#place-rows');
@@ -63,8 +64,8 @@ async function editPlace(place) {
             body.longitude = Number(body.longitude);
             body.excursion_id = body.excursion_id ? Number(body.excursion_id) : null;
             const path = place ? 'content/places/' + place.id : 'content/places';
-            await adminRequest(path, { method: place ? 'PATCH' : 'POST', body });
-            await loadPlaces('Место сохранено.');
+            const saved = await adminRequest(path, { method: place ? 'PATCH' : 'POST', body });
+            await Promise.all([loadPlaces('Место сохранено.'), refreshRouteCandidates(saved)]);
         },
     });
 }
@@ -76,7 +77,7 @@ function deletePlace(place) {
         content: 'Место «' + place.title + '» будет удалено из каталога.',
         async action() {
             await adminRequest('content/places/' + place.id, { method: 'DELETE' });
-            await loadPlaces('Место удалено.');
+            await Promise.all([loadPlaces('Место удалено.'), refreshRouteCandidates()]);
         },
     });
 }

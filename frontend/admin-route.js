@@ -1,4 +1,5 @@
 import { markerUrl, routeLinks, savedRoute } from './openstreetmap.js';
+import { adminRequest } from './admin-api.js';
 
 const places = document.querySelector('#route-places');
 const links = document.querySelector('#route-links');
@@ -15,6 +16,7 @@ let available = [];
 const added = new Set();
 const removed = new Set();
 let originalRoute;
+let candidateRequest = 0;
 
 function externalLink(title, href) {
     const link = document.createElement('a');
@@ -119,14 +121,36 @@ function checkUrl() {
 
 function filterPlaces() {
     const term = searchField.value.trim().toLocaleLowerCase('ru-RU');
-    const matches = available.filter(place => !added.has(place.id) && place.title.toLocaleLowerCase('ru-RU').includes(term));
+    const selected = option.value;
+    const assigned = new Set(stops.map(stop => stop.id));
+    const matches = available.filter(place => place.excursion_id !== excursion.id
+        && !assigned.has(place.id) && place.title.toLocaleLowerCase('ru-RU').includes(term));
     option.replaceChildren(new Option(matches.length ? 'Выберите место' : 'Нет подходящих мест', ''),
         ...matches.map(place => new Option(place.title + ' · ' + place.address, place.id)));
     option.disabled = !matches.length;
-    addPlace.disabled = true;
+    if (matches.some(place => String(place.id) === selected)) option.value = selected;
+    addPlace.disabled = !option.value;
+}
+
+export async function refreshRouteCandidates(savedPlace) {
+    if (!excursion) return;
+    if (savedPlace?.excursion_id === excursion.id && !stops.some(stop => stop.id === savedPlace.id)) {
+        stops.push(createStop(savedPlace));
+        updateLinks();
+    }
+    const request = ++candidateRequest;
+    try {
+        const candidates = await adminRequest('content/places?route_candidates=true');
+        if (request !== candidateRequest) return;
+        available = candidates;
+        filterPlaces();
+    } catch (error) {
+        if (request === candidateRequest) status.textContent = error.message;
+    }
 }
 
 export function showRoute(tour, records, candidates) {
+    candidateRequest++;
     excursion = tour;
     originalRoute = route.value;
     available = candidates;
@@ -134,9 +158,9 @@ export function showRoute(tour, records, candidates) {
     removed.clear();
     searchField.value = '';
     status.textContent = '';
-    filterPlaces();
     places.replaceChildren();
     stops = records.map(createStop);
+    filterPlaces();
     updateLinks();
     checkUrl();
 }

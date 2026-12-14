@@ -350,6 +350,35 @@ addPlace.addEventListener('click', () => {
         label.textContent = caption;
         row.append(label, field);
     }
+    const coordinates = [];
+    for (const [key, caption, bound] of [
+        ['latitude', 'Широта', 90], ['longitude', 'Долгота', 180],
+    ]) {
+        const label = document.createElement('label');
+        const field = document.createElement('input');
+        field.type = 'number';
+        field.id = 'place-' + placeNumber + '-' + key;
+        field.name = 'place_' + key;
+        field.min = -bound;
+        field.max = bound;
+        field.step = 'any';
+        field.inputMode = 'decimal';
+        label.htmlFor = field.id;
+        label.textContent = caption;
+        row.append(label, field);
+        coordinates.push(field);
+    }
+    const coordinatesHint = document.createElement('small');
+    coordinatesHint.id = 'place-' + placeNumber + '-coordinates-hint';
+    coordinatesHint.textContent = 'Координаты необязательны. Если указываете точку, заполните оба поля.';
+    row.append(coordinatesHint);
+    for (const field of coordinates) {
+        field.setAttribute('aria-describedby', coordinatesHint.id);
+        field.addEventListener('input', () => {
+            const hasCoordinates = coordinates.some(input => input.value !== '' || input.validity.badInput);
+            for (const input of coordinates) input.required = hasCoordinates;
+        });
+    }
     const photoLabel = document.createElement('label');
     const photoInput = document.createElement('input');
     photoInput.type = 'file';
@@ -391,9 +420,11 @@ handleSubmit(excursionForm, 'Отправляем заявку…', async (field
         title: row.elements.place_title.value.trim(),
         address: row.elements.place_address.value.trim(),
         description: row.elements.place_description.value.trim(),
+        latitude: row.elements.place_latitude.value === '' ? null : row.elements.place_latitude.valueAsNumber,
+        longitude: row.elements.place_longitude.value === '' ? null : row.elements.place_longitude.valueAsNumber,
     }));
-    for (const key of ['photos', 'place_title', 'place_address', 'place_description', 'place_photo', 'starts_at', 'seats_total']) {
-        delete data[key];
+    for (const key of Object.keys(data)) {
+        if (key.startsWith('place_') || ['photos', 'starts_at', 'seats_total'].includes(key)) delete data[key];
     }
     data.sessions = draftSessions();
     for (const field of ['title', 'description', 'meeting_point_address']) data[field] = data[field].trim();
