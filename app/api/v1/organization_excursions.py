@@ -243,10 +243,18 @@ async def update_excursion(
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
-    excursion = await _get_own_excursion(excursion_id, current_org, db)
+    excursion = await _get_own_excursion(excursion_id, current_org, db, lock=True)
 
     if data.guide_id is not None:
         await _validate_guide(data.guide_id, current_org.id, db)
+    if data.max_participants is not None and data.max_participants < excursion.max_participants:
+        largest_session = await db.scalar(select(func.max(ExcursionSession.seats_total)).where(
+            ExcursionSession.excursion_id == excursion.id,
+            ExcursionSession.starts_at > func.now(),
+            ExcursionSession.status != "cancelled",
+        ))
+        if largest_session is not None and data.max_participants < largest_session:
+            raise HTTPException(409, f"В будущем сеансе уже предусмотрено мест: {largest_session}.")
 
     simple_fields = data.model_dump(
         exclude={"theme_ids", "guide_id"}, exclude_unset=True
@@ -287,6 +295,7 @@ async def publish_excursion(
             "Первую публикацию экскурсии подтверждает администратор.",
         )
     excursion.status = "published"
+    excursion.rejection_reason = None
 
     await db.commit()
     await db.refresh(excursion)
@@ -315,7 +324,7 @@ async def delete_excursion(
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
-    excursion = await _get_own_excursion(excursion_id, current_org, db)
+    excursion = await _get_own_excursion(excursion_id, current_org, db, lock=True)
     try:
         await db.delete(excursion)
         await db.commit()
@@ -323,8 +332,8 @@ async def delete_excursion(
         await db.rollback()
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Нельзя удалить экскурсию: есть связанные бронирования",
-        )
+            "У экскурсии есть бронирования. Чтобы убрать её из каталога, снимите её с публикации.",
+        ) from None
 
 
 
