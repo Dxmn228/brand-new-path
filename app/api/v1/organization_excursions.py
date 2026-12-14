@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import ValidationError
 from sqlalchemy import select, update, delete, func
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
@@ -12,6 +11,7 @@ from app.models.guide import Guide
 from app.models.organization import Organization
 from app.models.place import Place
 from app.models.theme import Theme
+from app.services.excursion_deletion import delete_excursion_record
 from app.services.photo_uploads import MAX_PHOTOS, read_photo
 from app.services.session_scheduling import (
     commit_session, ensure_future_start, ensure_session_capacity, normalize_session_start,
@@ -325,15 +325,7 @@ async def delete_excursion(
     db: AsyncSession = Depends(get_db),
 ):
     excursion = await _get_own_excursion(excursion_id, current_org, db, lock=True)
-    try:
-        await db.delete(excursion)
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "У экскурсии есть бронирования. Чтобы убрать её из каталога, снимите её с публикации.",
-        ) from None
+    await delete_excursion_record(db, excursion)
 
 
 

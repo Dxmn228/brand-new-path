@@ -25,6 +25,8 @@ from app.models.user import User
 from app.schemas.excursion import ExcursionPhotoRead, ThemeRead
 from app.schemas.place import PlaceCoordinates, PlaceCreate, PlaceUpdate, PlaceRead
 from app.schemas.guide import GuideRead
+from app.services.excursion_deletion import delete_excursion_record
+from app.services.guide_deletion import delete_guide_record
 from app.services.photo_uploads import read_photo
 from app.services.place_uniqueness import commit_with_unique_places
 
@@ -469,6 +471,17 @@ async def admin_update_excursion(
     )
     return {"status": "ok"}
 
+
+@router.delete("/excursions/{excursion_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_excursion(
+    excursion_id: int, _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db),
+):
+    excursion = await db.get(Excursion, excursion_id, with_for_update={"key_share": True})
+    if excursion is None:
+        raise HTTPException(404, "Экскурсия не найдена.")
+    await delete_excursion_record(db, excursion)
+
+
 class AdminGuideUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=120, pattern=r"\S")
     bio: str | None = Field(default=None, max_length=5000)
@@ -538,6 +551,16 @@ async def admin_update_guide(
     _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db)
 ):
     return await _save_guide_changes(guide_id, data, db)
+
+
+@router.delete("/guides/{guide_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_guide(
+    guide_id: int, _admin: User = Depends(get_current_admin), db: AsyncSession = Depends(get_db),
+):
+    guide = await db.get(Guide, guide_id, with_for_update=True)
+    if guide is None:
+        raise HTTPException(404, "Гид не найден.")
+    await delete_guide_record(db, guide)
 
 
 async def _save_guide_changes(

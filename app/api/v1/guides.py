@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile, status
+from pydantic import ValidationError
 from sqlalchemy import exists, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_organization
@@ -9,6 +9,7 @@ from app.models.excursion import Excursion
 from app.models.guide import Guide
 from app.models.organization import Organization
 from app.schemas.guide import GuideCreate, GuideRead, GuideUpdate
+from app.services.guide_deletion import delete_guide_record
 from app.services.photo_uploads import read_photo
 
 router = APIRouter(prefix="/organizations/guides", tags=["Guides"])
@@ -41,13 +42,16 @@ async def _get_own_guide(
     guide_id: int,
     org: Organization,
     db: AsyncSession,
+    *,
+    lock: bool = False,
 ) -> Guide:
-    guide = await db.scalar(
-        select(Guide).where(
-            Guide.id == guide_id,
-            Guide.organization_id == org.id,
-        )
+    query = select(Guide).where(
+        Guide.id == guide_id,
+        Guide.organization_id == org.id,
     )
+    if lock:
+        query = query.with_for_update()
+    guide = await db.scalar(query)
     if guide is None:
         raise _NOT_FOUND
     return guide
@@ -103,12 +107,16 @@ async def _save_guide(data: GuideCreate, org: Organization, db: AsyncSession, ph
     db.add(guide)
     if photo is not None:
         await db.flush()
-        guide.photo_url = f"/site-media/guides/{guide.id}"
-        guide.image_data = photo
-        guide.image_content_type = "image/jpeg"
+        _set_guide_photo(guide, photo)
     await db.commit()
     await db.refresh(guide)
     return guide
+
+
+def _set_guide_photo(guide: Guide, photo: bytes) -> None:
+    guide.photo_url = f"/site-media/guides/{guide.id}"
+    guide.image_data = photo
+    guide.image_content_type = "image/jpeg"
 
 
 @router.get("/{guide_id}", response_model=GuideRead)
@@ -128,7 +136,28 @@ async def update_guide(
     db: AsyncSession = Depends(get_db),
 ):
     guide = await _get_own_guide(guide_id, current_org, db)
+    return await _save_guide_changes(guide, data, db)
 
+
+@router.patch("/{guide_id}/with-photo", response_model=GuideRead)
+async def update_guide_with_photo(
+    guide_id: int,
+    photo: UploadFile,
+    data: str = Form(),
+    current_org: Organization = Depends(get_current_organization),
+    db: AsyncSession = Depends(get_db),
+):
+    guide = await _get_own_guide(guide_id, current_org, db, lock=True)
+    try:
+        changes = GuideUpdate.model_validate_json(data)
+    except ValidationError as error:
+        raise HTTPException(422, "Проверьте данные гида.") from error
+    return await _save_guide_changes(guide, changes, db, await read_photo(photo))
+
+
+async def _save_guide_changes(
+    guide: Guide, data: GuideUpdate, db: AsyncSession, photo: bytes | None = None,
+):
     dump = data.model_dump(exclude_unset=True)
 
     if "full_name" in dump and dump["full_name"] is None:
@@ -138,6 +167,8 @@ async def update_guide(
 
     for k, v in dump.items():
         setattr(guide, k, v)
+    if photo is not None:
+        _set_guide_photo(guide, photo)
 
     await db.commit()
     await db.refresh(guide)
@@ -150,15 +181,5 @@ async def delete_guide(
     current_org: Organization = Depends(get_current_organization),
     db: AsyncSession = Depends(get_db),
 ):
-    guide = await _get_own_guide(guide_id, current_org, db)
-    try:
-        await db.delete(guide)
-        await db.commit()
-    except IntegrityError:
-        await db.rollback()
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "Нельзя удалить гида: за ним закреплены экскурсии. "
-            "Переназначьте экскурсии на другого гида или удалите их, "
-            "либо снимите гида с публикации (is_published=false).",
-        )
+    guide = await _get_own_guide(guide_id, current_org, db, lock=True)
+    await delete_guide_record(db, guide)
