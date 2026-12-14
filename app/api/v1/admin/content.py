@@ -419,15 +419,21 @@ async def admin_update_excursion(
             raise HTTPException(422, "Выберите гида из организации этой экскурсии.")
 
     decision = changes.get("status", excursion.status)
+    if decision == "unpublished" and "status" in changes and excursion.published_at is None:
+        raise HTTPException(422, "Для отказа в первой публикации выберите «Отклонена» и укажите причину.")
     if decision == "rejected":
         reason = (changes.get("rejection_reason", excursion.rejection_reason) or "").strip()
         if not reason:
             raise HTTPException(422, "Объясните организации причину отклонения заявки.")
         changes["rejection_reason"] = reason
+    elif decision == "unpublished":
+        if excursion.status != decision or "rejection_reason" in changes:
+            reason = (changes.get("rejection_reason") or "").strip()
+            if not reason and (excursion.status != decision or excursion.rejection_reason):
+                raise HTTPException(422, "Объясните организации причину снятия экскурсии с публикации.")
+            changes["rejection_reason"] = reason or None
     elif "status" in changes or "rejection_reason" in changes:
         changes["rejection_reason"] = None
-    if changes.get("status") == "unpublished" and excursion.published_at is None:
-        raise HTTPException(422, "Для отказа в первой публикации выберите «Отклонена» и укажите причину.")
     if changes.get("status") == "published" and excursion.published_at is None:
         excursion.published_at = datetime.now(timezone.utc)
     for field, value in changes.items():
