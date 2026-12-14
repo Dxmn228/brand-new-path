@@ -78,6 +78,18 @@ class ExcursionUpdate(BaseModel):
     meeting_lng: Decimal | None = Field(default=None, ge=-180, le=180, max_digits=9, decimal_places=6)
     theme_ids: list[int] | None = None
 
+    @model_validator(mode="after")
+    def validate_required_fields(self):
+        required_fields = {
+            "title", "price", "duration_minutes", "max_participants",
+            "meeting_point_address", "meeting_lat", "meeting_lng",
+        }
+        for field in required_fields & self.model_fields_set:
+            value = getattr(self, field)
+            if value is None or (isinstance(value, str) and not value.strip()):
+                raise ValueError(f"Поле {field} обязательно.")
+        return self
+
 
 class ExcursionShort(BaseModel):
     id: int
